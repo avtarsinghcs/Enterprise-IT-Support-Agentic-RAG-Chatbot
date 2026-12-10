@@ -22,10 +22,14 @@
     let conversationId = null;
     let userKbNamespace = null;
     let userUploadedFiles = [];
+    let userRole = 'user';
+    let userName = 'Avtar';
 
     try {
         userKbNamespace = localStorage.getItem('itc-user-ns') || null;
         userUploadedFiles = JSON.parse(localStorage.getItem('itc-user-files') || '[]');
+        userRole = localStorage.getItem('itc-role') === 'admin' ? 'admin' : 'user';
+        userName = localStorage.getItem('itc-username') || 'Avtar';
     } catch { /* ignore */ }
 
     /* ---------------- Utilities ---------------- */
@@ -130,7 +134,10 @@
     /* ---------------- Source helpers ---------------- */
     const SOURCE_META = {
         user_kb: { cls: 'kb', label: 'Your Uploaded Data', icon: '📂' },
-        private_kb: { cls: 'kb', label: 'Singh Company KB', icon: '🔒' },
+        private_kb: { cls: 'kb', label: 'Enterprise RAG KB', icon: '🔒' },
+        sql_database: { cls: 'sql', label: 'PostgreSQL Text-to-SQL', icon: '🗄️' },
+        rbac_blocked: { cls: 'blocked', label: 'RBAC Restricted (User Mode)', icon: '🚫' },
+        mcp_datetime: { cls: 'mcp', label: 'MCP DateTime Tool', icon: '🕒' },
         web_search: { cls: 'web', label: 'Web search', icon: '🌐' },
         web: { cls: 'web', label: 'Web search', icon: '🌐' },
         direct: { cls: 'direct', label: 'Direct reply', icon: '💬' },
@@ -173,11 +180,12 @@
         return el;
     }
 
-    function addAssistantMessage(text, source = '', citations = [], isError = false, latencyMs = 0) {
+    function addAssistantMessage(text, source = '', citations = [], isError = false, latencyMs = 0, offerTicket = false, originalQuestion = '') {
         const el = document.createElement('div');
         el.className = 'message assistant';
 
         let meta = '';
+        let ticketHtml = '';
         if (!isError) {
             const m = sourceMeta(source);
             const seen = new Set();
@@ -194,6 +202,14 @@
             }).join('');
             const latHtml = latencyMs ? `<span class="latency-tag">${Math.round(latencyMs)} ms</span>` : '';
 
+            if (offerTicket && originalQuestion) {
+                ticketHtml = `
+                    <div class="ticket-offer">
+                        <span>Need an official answer from an admin?</span>
+                        <button type="button" class="raise-ticket-btn">🎫 Raise Support Ticket</button>
+                    </div>`;
+            }
+
             meta = `
                 <div class="bubble-meta">
                     <span class="src-tag ${m.cls}">${m.icon} ${escapeHtml(m.label)}</span>
@@ -208,7 +224,34 @@
 
         el.innerHTML = `
             <div class="story-ring xs"><div class="avatar-inner">AI</div></div>
-            <div class="bubble ${isError ? 'error-bubble' : ''}">${isError ? escapeHtml(text) : renderMarkdown(text)}${meta}</div>`;
+            <div class="bubble ${isError ? 'error-bubble' : ''}">${isError ? escapeHtml(text) : renderMarkdown(text)}${ticketHtml}${meta}</div>`;
+
+        const raiseBtn = el.querySelector('.raise-ticket-btn');
+        if (raiseBtn) {
+            raiseBtn.addEventListener('click', async () => {
+                raiseBtn.disabled = true;
+                raiseBtn.textContent = 'Raising ticket…';
+                try {
+                    const res = await fetch('/api/tickets', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_name: userRole === 'admin' ? 'Admin' : (userName || 'User'),
+                            question: originalQuestion,
+                        }),
+                    });
+                    const d = await res.json();
+                    if (!res.ok) throw new Error(d.detail || 'Could not create ticket');
+                    raiseBtn.textContent = `✓ Ticket #${d.ticket.id} Raised (Unresolved)`;
+                    toast(`Ticket #${d.ticket.id} raised — check Tickets tab`, '🎫');
+                    loadTickets();
+                } catch (err) {
+                    raiseBtn.disabled = false;
+                    raiseBtn.textContent = '🎫 Raise Support Ticket';
+                    toast(err.message, '⚠️');
+                }
+            });
+        }
 
         const copy = el.querySelector('.copy-btn');
         if (copy) copy.addEventListener('click', async () => {
@@ -347,6 +390,9 @@
                     question: q,
                     conversation_id: conversationId,
                     kb_namespace: userKbNamespace || '',
+                    user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+                    user_role: userRole,
+                    user_name: userRole === 'admin' ? 'admin' : (userName || 'User'),
                 }),
             });
             let data = {};
@@ -356,7 +402,7 @@
 
             stopThinking();
             typing.remove();
-            addAssistantMessage(data.answer || '', data.source_used, data.citations || [], false, data.latency_ms || 0);
+            addAssistantMessage(data.answer || '', data.source_used, data.citations || [], false, data.latency_ms || 0, !!data.offer_ticket, q);
             await revealTrace(data.trace || []);
             sourceUsed.textContent = sourceMeta(data.source_used).label;
             updateStats(data.source_used);
@@ -403,19 +449,95 @@
     }
     bindSuggestions();
 
+    /* ---------------- Role Switcher (User vs Admin) ---------------- */
+    const USER_SUGGESTIONS = [
+        { cls: 's1', icon: '👤', title: 'My salary & leave', desc: 'What is my salary, department, and leave balance?', q: 'What is my salary, department, and leave balance?' },
+        { cls: 's2', icon: '🚫', title: 'Test RBAC block', desc: 'Who is the highest earner in the company?', q: 'Who is the highest earner in the company?' },
+        { cls: 's3', icon: '🔐', title: 'VPN access (KB)', desc: 'How do I connect to the company VPN?', q: 'How do I connect to the company VPN?' },
+        { cls: 's4', icon: '🕒', title: 'Live Date & Time', desc: 'What is the current date and time?', q: 'What is the current date and time?' },
+    ];
+    const ADMIN_SUGGESTIONS = [
+        { cls: 's1', icon: '👑', title: 'Highest earner (SQL)', desc: 'Who is the highest earner across all employees?', q: 'Who is the highest earner across all employees?' },
+        { cls: 's2', icon: '📊', title: 'All employee records', desc: 'Show all employees ordered by salary descending', q: 'Show all employees ordered by salary descending' },
+        { cls: 's3', icon: '➕', title: 'Admin CRUD (Insert)', desc: 'Add employee Rohan Verma in Security as Security Engineer with salary 152000', q: 'Add employee Rohan Verma in Security as Security Engineer with salary 152000' },
+        { cls: 's4', icon: '🎫', title: 'Open IT tickets', desc: 'Show all open and in-progress IT tickets', q: 'Show all open and in-progress IT tickets' },
+    ];
+
+    function renderRoleHero() {
+        const sub = $('heroSubtitle');
+        const desc = $('heroDesc');
+        const grid = $('suggestionsGrid');
+        if (!grid) return;
+        const isAdmin = userRole === 'admin';
+        if (sub) sub.textContent = isAdmin ? 'Admin Command Center' : 'How can I help you today?';
+        if (desc) {
+            desc.textContent = isAdmin
+                ? 'Full Admin access enabled — unrestricted analytics, Text-to-SQL ready, HITL approvals, and live observability.'
+                : `Restricted User mode (${userName || 'User'}) — self-data access only, with Guardrails, HITL, Memory & Multimodal RAG.`;
+        }
+        const items = isAdmin ? ADMIN_SUGGESTIONS : USER_SUGGESTIONS;
+        grid.innerHTML = items.map((it) => `
+            <button class="example card-sug" type="button">
+                <span class="sug-icon ${it.cls}">${it.icon}</span>
+                <span class="sug-text"><b>${escapeHtml(it.title)}</b><small>${escapeHtml(it.desc)}</small></span>
+                <span class="sug-q" hidden>${escapeHtml(it.q)}</span>
+            </button>
+        `).join('');
+        bindSuggestions();
+    }
+
+    function applyRole(role, notify = false) {
+        userRole = role === 'admin' ? 'admin' : 'user';
+        document.documentElement.dataset.role = userRole;
+        try { localStorage.setItem('itc-role', userRole); } catch { /* ignore */ }
+
+        document.querySelectorAll('.role-opt').forEach((b) => b.classList.toggle('active', b.dataset.role === userRole));
+        const isAdmin = userRole === 'admin';
+        $('identityBox').classList.toggle('hidden', isAdmin);
+        $('adminBanner').classList.toggle('hidden', !isAdmin);
+        $('brandRoleSub').textContent = isAdmin ? 'Admin · Full Access' : `User (${userName || 'User'}) · Restricted`;
+        $('roleBadge').textContent = isAdmin ? '⚡ Admin Mode' : `👤 ${userName || 'User'} (Restricted)`;
+        renderRoleHero();
+        if (!isAdmin && !$('tabApprovals').classList.contains('hidden')) {
+            switchAdminTab('upload');
+        }
+        loadTickets();
+        if (notify) {
+            toast(isAdmin ? 'Switched to Admin Mode (Full Access)' : `Switched to User Mode (${userName || 'User'})`, isAdmin ? '🖤' : '🌈');
+        }
+    }
+
+    const userNameInput = $('userNameInput');
+    if (userNameInput) {
+        userNameInput.value = userName;
+        userNameInput.addEventListener('input', () => {
+            userName = userNameInput.value.trim() || 'User';
+            try { localStorage.setItem('itc-username', userName); } catch { /* ignore */ }
+            if (userRole === 'user') applyRole('user', false);
+        });
+    }
+
+    document.querySelectorAll('.role-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (btn.dataset.role !== userRole) applyRole(btn.dataset.role, true);
+        });
+    });
+
     /* ---------------- New chat ---------------- */
     const heroTemplate = $('hero') ? $('hero').outerHTML : '';
     $('newChatBtn').addEventListener('click', () => {
         if (busy) return;
         conversationId = null;
         chat.innerHTML = heroTemplate;
-        bindSuggestions();
+        renderRoleHero();
         trace.innerHTML = '<div class="empty"><div class="empty-icon">✨</div><span>Ask a question to watch the agent think.</span></div>';
         sourceUsed.textContent = '—';
         setWorkflow({});
         closePanels();
         question.focus();
     });
+
+    applyRole(userRole, false);
 
     /* ---------------- Theme ---------------- */
     const root = document.documentElement;
@@ -478,32 +600,165 @@
                 `<div class="obs-row"><span>${escapeHtml(f.file)}</span><code>${f.chunks} chunks</code></div>`
             ).join('');
         } else {
-            kbScopePill.innerHTML = '<span>Singh Company KB</span>';
-            adminModalSub.textContent = 'Using Singh Company sample KB (upload files to switch to your own data)';
-            statusText.textContent = 'Online · Singh Company KB';
+            kbScopePill.innerHTML = '<span>Enterprise RAG KB</span>';
+            adminModalSub.textContent = 'Using Enterprise RAG KB (upload files to switch to your own data)';
+            statusText.textContent = 'Online · Enterprise RAG KB';
             bar.classList.add('hidden');
         }
     }
     refreshKbScopeUI();
 
     function switchAdminTab(tab) {
+        if (tab === 'approvals' && userRole !== 'admin') tab = 'upload';
         document.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
         $('tabUpload').classList.toggle('hidden', tab !== 'upload');
+        $('tabTickets').classList.toggle('hidden', tab !== 'tickets');
+        $('tabDatabase').classList.toggle('hidden', tab !== 'database');
         $('tabApprovals').classList.toggle('hidden', tab !== 'approvals');
         $('tabObservability').classList.toggle('hidden', tab !== 'observability');
+        if (tab === 'tickets') loadTickets();
+        if (tab === 'database') loadDatabaseOverview();
         if (tab === 'approvals') loadApprovals();
         if (tab === 'observability') loadObservability();
     }
+
+    async function loadTickets() {
+        const list = $('ticketsList');
+        const label = $('ticketsPaneLabel');
+        if (label) {
+            label.textContent = userRole === 'admin'
+                ? 'All user tickets — answer & resolve below'
+                : `Support tickets for ${userName || 'User'}`;
+        }
+        try {
+            const r = await fetch('/api/tickets', {
+                headers: {
+                    'X-User-Role': userRole,
+                    'X-User-Name': userName || 'User',
+                },
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.detail || 'Failed to load tickets');
+            const items = d.tickets || [];
+            const unresolvedCount = items.filter((t) => t.status === 'unresolved').length;
+            const badgeCount = userRole === 'admin' ? unresolvedCount : items.length;
+            ['ticketsTabBadge', 'sidebarTicketBadge'].forEach((id) => {
+                const b = $(id);
+                if (!b) return;
+                b.textContent = badgeCount;
+                b.classList.toggle('hidden', badgeCount === 0);
+            });
+
+            if (!list) return;
+            if (!items.length) {
+                list.innerHTML = '<div class="muted">No support tickets yet. Ask a question not in the KB to raise one!</div>';
+                return;
+            }
+            list.innerHTML = items.map((t) => `
+                <div class="approval-card">
+                    <div class="approval-top">
+                        <strong>Ticket #${t.id} · ${escapeHtml(t.user_name)}</strong>
+                        <span class="approval-status ${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
+                    </div>
+                    <div>${escapeHtml(t.question)}</div>
+                    <small class="muted">Raised ${escapeHtml((t.created_at || '').replace('T', ' ').slice(0, 19))} UTC</small>
+                    ${t.status === 'resolved' ? `
+                        <div class="ticket-answer-box">
+                            <strong>Admin Answer:</strong><br/>${escapeHtml(t.admin_answer).replace(/\n/g, '<br/>')}
+                        </div>
+                    ` : (userRole === 'admin' ? `
+                        <div class="ticket-reply-wrap">
+                            <textarea class="ticket-reply-input" data-ticket-input="${t.id}" placeholder="Write the official answer for ${escapeHtml(t.user_name)}…"></textarea>
+                            <button type="button" class="btn-approve resolve-ticket-btn" data-ticket-id="${t.id}">✓ Send Answer &amp; Resolve</button>
+                        </div>
+                    ` : `<small class="muted">⏳ Unresolved — waiting for an admin response.</small>`)}
+                </div>
+            `).join('');
+
+            list.querySelectorAll('.resolve-ticket-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const tid = btn.dataset.ticketId;
+                    const inp = list.querySelector(`[data-ticket-input="${tid}"]`);
+                    const ans = (inp?.value || '').trim();
+                    if (ans.length < 2) { toast('Write an answer first.', '✍️'); return; }
+                    btn.disabled = true;
+                    btn.textContent = 'Resolving…';
+                    try {
+                        const res = await fetch(`/api/tickets/${tid}/resolve`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-User-Role': userRole },
+                            body: JSON.stringify({ answer: ans }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.detail || 'Resolve failed');
+                        toast(`Ticket #${tid} resolved! Answer is now visible to the user.`, '✅');
+                        loadTickets();
+                    } catch (err) {
+                        toast(err.message, '⚠️');
+                        btn.disabled = false;
+                        btn.textContent = '✓ Send Answer & Resolve';
+                    }
+                });
+            });
+        } catch (err) {
+            if (list) list.innerHTML = `<div class="upload-status err">${escapeHtml(err.message)}</div>`;
+        }
+    }
+    $('refreshTickets').addEventListener('click', loadTickets);
+    $('openTicketsBtn').addEventListener('click', () => {
+        closePanels();
+        openAdmin();
+        switchAdminTab('tickets');
+    });
+
+    async function loadDatabaseOverview() {
+        const box = $('dbContent');
+        box.innerHTML = '<div class="muted">Loading database tables…</div>';
+        try {
+            const r = await fetch('/api/db/overview');
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.detail || 'Failed to load DB');
+            $('dbDialectLabel').textContent = `Live ${d.dialect} Database (${d.employees.length} employees · ${d.it_tickets.length} tickets)`;
+            if (userRole !== 'admin') {
+                const me = (userName || 'Avtar').toLowerCase().split(' ')[0];
+                const myEmp = (d.employees || []).filter((e) => e.name.toLowerCase().includes(me));
+                const myTkt = (d.it_tickets || []).filter((t) => t.employee_name.toLowerCase().includes(me));
+                box.innerHTML = `
+                    <div class="obs-block">
+                        <h4>🔒 Restricted User View (${escapeHtml(userName)}) — Switch to Admin to see all rows</h4>
+                        ${myEmp.map((e) => `<div class="obs-row"><span>${escapeHtml(e.name)} · ${escapeHtml(e.department)}</span><code>$${e.salary.toLocaleString()} · ${e.leave_balance}d leave</code></div>`).join('') || '<div class="muted">No matching employee record.</div>'}
+                    </div>
+                    <div class="obs-block">
+                        <h4>Your IT Tickets (${myTkt.length})</h4>
+                        ${myTkt.map((t) => `<div class="obs-row"><span>#${t.id} ${escapeHtml(t.title)}</span><code>${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</code></div>`).join('') || '<div class="muted">No tickets found.</div>'}
+                    </div>`;
+                return;
+            }
+            box.innerHTML = `
+                <div class="obs-block">
+                    <h4>Employees (${d.employees.length})</h4>
+                    ${d.employees.map((e) => `<div class="obs-row"><span>#${e.id} ${escapeHtml(e.name)} (${escapeHtml(e.department)})</span><code>$${e.salary.toLocaleString()} · ${e.leave_balance}d</code></div>`).join('')}
+                </div>
+                <div class="obs-block">
+                    <h4>IT Tickets (${d.it_tickets.length})</h4>
+                    ${d.it_tickets.map((t) => `<div class="obs-row"><span>#${t.id} ${escapeHtml(t.employee_name)}: ${escapeHtml(t.title)}</span><code>${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</code></div>`).join('')}
+                </div>`;
+        } catch (err) {
+            box.innerHTML = `<div class="upload-status err">${escapeHtml(err.message)}</div>`;
+        }
+    }
+    $('refreshDb').addEventListener('click', loadDatabaseOverview);
 
     document.querySelectorAll('.admin-tab').forEach((btn) => {
         btn.addEventListener('click', () => switchAdminTab(btn.dataset.tab));
     });
 
     async function loadApprovals() {
+        if (userRole !== 'admin') return;
         const list = $('approvalsList');
         list.innerHTML = '<div class="muted">Loading approvals…</div>';
         try {
-            const r = await fetch('/api/approvals');
+            const r = await fetch('/api/approvals', { headers: { 'X-User-Role': userRole } });
             const d = await r.json();
             if (!r.ok) throw new Error(d.detail || 'Failed to load approvals');
             const items = d.approvals || [];
@@ -539,7 +794,7 @@
                     try {
                         const res = await fetch(`/api/approvals/${btn.dataset.id}/decision`, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: { 'Content-Type': 'application/json', 'X-User-Role': userRole },
                             body: JSON.stringify({ approve }),
                         });
                         if (!res.ok) throw new Error('Decision failed');
@@ -589,7 +844,8 @@
     function openAdmin() {
         setStatus(uploadStatus, '');
         refreshKbScopeUI();
-        loadApprovals();
+        if (userRole === 'admin') loadApprovals();
+        else switchAdminTab('upload');
         adminModal.classList.remove('hidden');
     }
     function closeAdmin() { adminModal.classList.add('hidden'); }
@@ -635,7 +891,7 @@
         conversationId = null;
         try { localStorage.removeItem('itc-user-ns'); localStorage.removeItem('itc-user-files'); } catch { /* ignore */ }
         refreshKbScopeUI();
-        toast('Switched back to Singh Company Sample KB', '🏢');
+        toast('Switched back to Enterprise RAG KB', '🏢');
     });
 
     uploadBtn.addEventListener('click', async () => {

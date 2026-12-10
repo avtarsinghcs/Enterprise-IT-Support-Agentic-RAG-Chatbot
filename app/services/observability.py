@@ -6,23 +6,59 @@ import logging
 import os
 import time
 import uuid
+from app.core.config import get_settings
 from app.services.audit import get_connection
 
 log = logging.getLogger(__name__)
 current_request_id: ContextVar[str] = ContextVar("current_request_id", default="")
+_langfuse_client = None
+_langfuse_enabled = False
 
 
 def initialize_observability() -> None:
-    """Optional external telemetry hook (e.g. Rius) plus local SQLite span recording."""
-    if os.getenv("RIUS_API_KEY") and os.getenv("RIUS_DISABLED", "false").lower() not in ("1", "true", "yes"):
+    """Initialize Langfuse Cloud tracing (when keys are set) plus local SQLite span recording."""
+    global _langfuse_client, _langfuse_enabled
+    settings = get_settings()
+    if settings.langfuse_public_key and settings.langfuse_secret_key:
         try:
-            import rius  # type: ignore
-            rius.init(service_name=os.getenv("RIUS_SERVICE_NAME", "enterprise-it-rag"), capture_content=False)
-            log.info("External Rius observability enabled")
+            os.environ.setdefault("LANGFUSE_PUBLIC_KEY", settings.langfuse_public_key)
+            os.environ.setdefault("LANGFUSE_SECRET_KEY", settings.langfuse_secret_key)
+            os.environ.setdefault("LANGFUSE_BASE_URL", settings.langfuse_base_url)
+            os.environ.setdefault("LANGFUSE_HOST", settings.langfuse_base_url)
+            from langfuse import Langfuse
+
+            _langfuse_client = Langfuse(
+                public_key=settings.langfuse_public_key,
+                secret_key=settings.langfuse_secret_key,
+                base_url=settings.langfuse_base_url,
+            )
+            _langfuse_enabled = True
+            log.info("Langfuse observability enabled (%s)", settings.langfuse_base_url)
         except Exception:
-            log.warning("Rius package not installed; using local SQLite observability")
+            log.exception("Langfuse initialization failed; falling back to local SQLite observability")
+            _langfuse_enabled = False
     else:
-        log.info("Local SQLite observability active (privacy-first, no external telemetry)")
+        log.info("Local SQLite observability active (Langfuse keys not set)")
+
+
+def get_langfuse_handler():
+    """Return a Langfuse LangChain/LangGraph CallbackHandler if Langfuse is enabled."""
+    if not _langfuse_enabled:
+        return None
+    try:
+        from langfuse.langchain import CallbackHandler
+        return CallbackHandler()
+    except Exception:
+        log.warning("Could not create Langfuse CallbackHandler", exc_info=True)
+        return None
+
+
+def flush_langfuse() -> None:
+    if _langfuse_client is not None:
+        try:
+            _langfuse_client.flush()
+        except Exception:
+            log.debug("Langfuse flush failed", exc_info=True)
 
 
 def new_request_id() -> str:
@@ -125,6 +161,7 @@ def get_observability_summary() -> dict:
 
     con.close()
     return {
+        "langfuse_enabled": _langfuse_enabled,
         "total_queries": total_queries,
         "avg_latency_ms": round(avg_latency or 0, 1),
         "sources": sources,

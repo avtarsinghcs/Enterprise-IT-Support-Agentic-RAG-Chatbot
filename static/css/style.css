@@ -446,6 +446,7 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 .src-tag.none { background: rgba(250, 126, 30, .16); color: var(--ig-orange); }
 .src-tag.hitl { background: rgba(254, 218, 117, .2); color: #f5b935; }
 .src-tag.blocked { background: rgba(255, 71, 107, .18); color: #ff5c7a; }
+.src-tag.mcp { background: rgba(150, 47, 191, .2); color: #d88bff; }
 .latency-tag {
     font-family: var(--mono); font-size: 11px; color: var(--muted);
     padding: 3px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border);
@@ -765,6 +766,41 @@ kbd {
     padding: 4px; border-radius: var(--radius-md);
     background: var(--surface-2); border: 1px solid var(--border);
 }
+.admin-tabs-4 { grid-template-columns: repeat(3, 1fr); }
+[data-role="admin"] .admin-tabs-4 { grid-template-columns: repeat(4, 1fr); }
+.admin-tabs-5 { grid-template-columns: repeat(4, 1fr); }
+[data-role="admin"] .admin-tabs-5 { grid-template-columns: repeat(5, 1fr); }
+[data-role="user"] .admin-only-tab { display: none !important; }
+.src-tag.sql { background: rgba(56, 189, 248, .18); color: #38bdf8; }
+
+.ticket-offer {
+    margin-top: 12px; padding: 12px 14px; border-radius: 14px;
+    background: var(--ig-grad-soft); border: 1px solid var(--border-strong);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.ticket-offer span { font-size: 13px; font-weight: 600; color: var(--text); }
+.raise-ticket-btn {
+    padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 800; color: #fff;
+    background: var(--ig-grad-h); box-shadow: 0 8px 20px -8px rgba(214, 41, 118, .7);
+    transition: transform .2s, opacity .2s;
+}
+[data-role="admin"] .raise-ticket-btn { color: #0b0a10; }
+.raise-ticket-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.raise-ticket-btn:disabled { opacity: .75; cursor: default; }
+
+.approval-status.unresolved { background: rgba(254, 218, 117, .22); color: #f5b935; }
+.approval-status.resolved { background: rgba(46, 230, 138, .18); color: #2ee68a; }
+.ticket-answer-box {
+    margin-top: 6px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(46, 230, 138, .1); border: 1px solid rgba(46, 230, 138, .28);
+    font-size: 13px; color: var(--text);
+}
+.ticket-reply-wrap { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.ticket-reply-input {
+    width: 100%; padding: 9px 11px; border-radius: 10px; resize: vertical; min-height: 58px;
+    background: var(--surface-solid); border: 1px solid var(--border-strong); font-size: 13px; outline: none;
+}
+.ticket-reply-input:focus { border-color: var(--ig-pink); }
 .admin-tab {
     padding: 9px 8px; border-radius: 10px; font-size: 13px; font-weight: 700;
     color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -897,4 +933,194 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+
+/* =========================================================
+   Role Switcher (User vs Admin) & Identity Card
+   ========================================================= */
+.role-card {
+    padding: 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.role-switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, .28);
+    border: 1px solid var(--border);
+}
+[data-theme="light"] .role-switch { background: rgba(0, 0, 0, .06); }
+
+.role-thumb {
+    position: absolute;
+    top: 4px; left: 4px; bottom: 4px;
+    width: calc(50% - 4px);
+    border-radius: 9px;
+    background: var(--ig-grad-h);
+    box-shadow: 0 6px 18px -6px rgba(214, 41, 118, .75);
+    transition: transform .42s var(--ease), background .45s var(--ease), box-shadow .45s var(--ease);
+}
+[data-role="admin"] .role-thumb {
+    transform: translateX(100%);
+    background: linear-gradient(135deg, #f3f4f8 0%, #9ca0b0 50%, #3d3a4b 100%);
+    box-shadow: 0 6px 20px -4px rgba(255, 255, 255, .45);
+}
+
+.role-opt {
+    position: relative; z-index: 1;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 6px;
+    font-size: 13px; font-weight: 800;
+    color: var(--text-2);
+    border-radius: 9px;
+    transition: color .3s var(--ease);
+}
+.role-opt svg { width: 15px; height: 15px; }
+.role-opt.active { color: #fff; }
+[data-role="admin"] .role-opt.active { color: #0c0b10; }
+
+.identity-box { display: flex; flex-direction: column; gap: 5px; }
+.id-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+.identity-box input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    font-size: 13px; font-weight: 600;
+    outline: none;
+    transition: border-color .25s, box-shadow .25s;
+}
+.identity-box input:focus {
+    border-color: var(--ig-pink);
+    box-shadow: 0 0 0 3px rgba(214, 41, 118, .18);
+}
+
+.admin-banner {
+    font-size: 11.5px; font-weight: 700;
+    padding: 8px 10px; border-radius: 9px;
+    text-align: center;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .14), rgba(160, 160, 180, .06));
+    border: 1px solid rgba(255, 255, 255, .22);
+    color: #f2f3f7;
+    letter-spacing: .01em;
+}
+
+.role-pill {
+    border: 1px solid var(--border-strong);
+    color: var(--text-2);
+    background: var(--surface-2);
+}
+
+/* =========================================================
+   ADMIN OBSIDIAN LIQUID MARBLE THEME (data-role="admin")
+   ========================================================= */
+.admin-bg {
+    position: absolute;
+    inset: -4%;
+    background-image:
+        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, .12), transparent 45%),
+        radial-gradient(circle at 80% 78%, rgba(20, 18, 28, .85), rgba(9, 8, 13, .62)),
+        url("/static/img/admin-marble.jpg");
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    transform: scale(1.04);
+    transition: opacity .75s var(--ease);
+    filter: contrast(1.08) brightness(.52) saturate(.85);
+}
+
+[data-role="admin"] .admin-bg {
+    opacity: 1;
+    animation: marbleDrift 28s ease-in-out infinite alternate;
+}
+
+@keyframes marbleDrift {
+    0% { transform: scale(1.04) translate(0, 0); }
+    100% { transform: scale(1.11) translate(-1.5%, -1%); }
+}
+
+[data-role="admin"] .blob {
+    opacity: 0 !important;
+}
+
+[data-role="admin"] {
+    --ig-yellow: #ffffff;
+    --ig-orange: #dcdfe8;
+    --ig-pink: #b5b9c9;
+    --ig-purple: #6e6a7d;
+    --ig-blue: #343140;
+
+    --ig-grad: linear-gradient(135deg, #ffffff 0%, #d4d7e2 30%, #828496 68%, #2a2735 100%);
+    --ig-grad-h: linear-gradient(90deg, #ffffff 0%, #cfd3df 45%, #848699 100%);
+    --ig-grad-soft: linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(140, 142, 160, .08) 50%, rgba(28, 26, 36, .24));
+
+    --bg: #09080d;
+    --surface: rgba(15, 14, 21, .68);
+    --surface-2: rgba(26, 25, 35, .74);
+    --surface-solid: #121119;
+    --border: rgba(255, 255, 255, .13);
+    --border-strong: rgba(255, 255, 255, .24);
+    --text: #f7f8fb;
+    --text-2: #c8cbd6;
+    --muted: #9396a6;
+    --bubble-ai: rgba(18, 17, 25, .82);
+    --shadow: 0 24px 64px -20px rgba(0, 0, 0, .88);
+}
+
+[data-role="admin"] .brand-logo,
+[data-role="admin"] .send-btn,
+[data-role="admin"] .grad-btn,
+[data-role="admin"] .dz-icon,
+[data-role="admin"] .trace-item .t-num,
+[data-role="admin"] .admin-tab.active {
+    color: #0b0a10;
+    box-shadow: 0 12px 28px -10px rgba(255, 255, 255, .35);
+}
+
+[data-role="admin"] .message.user .bubble {
+    background: linear-gradient(135deg, rgba(242, 244, 248, .96) 0%, rgba(196, 200, 212, .92) 100%);
+    color: #0d0c12;
+    box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .75);
+}
+
+[data-role="admin"] .role-pill {
+    background: linear-gradient(135deg, rgba(255, 255, 255, .22), rgba(180, 184, 198, .12));
+    border-color: rgba(255, 255, 255, .38);
+    color: #ffffff;
+}
+
+[data-role="admin"] .card-sug:hover,
+[data-role="admin"] .new-chat-btn:hover {
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55), 0 18px 40px -18px rgba(0, 0, 0, .9);
+}
+
+[data-role="admin"] .composer:focus-within {
+    box-shadow: 0 18px 50px -18px rgba(255, 255, 255, .35);
+}
+
+[data-role="admin"] .s1,
+[data-role="admin"] .s2,
+[data-role="admin"] .s3,
+[data-role="admin"] .s4 {
+    background: linear-gradient(135deg, rgba(255, 255, 255, .18), rgba(100, 102, 120, .2));
+    border: 1px solid rgba(255, 255, 255, .14);
+}
+
+[data-role="admin"] .story-ring.spin::before {
+    background: conic-gradient(from 0deg, #ffffff, #9da1b2, #2b2936, #ffffff);
+    opacity: .42;
+}
+
+[data-role="admin"] .avatar-inner.big svg {
+    color: #eef0f6;
 }

@@ -4,13 +4,19 @@ import re
 import tempfile
 import time
 import uuid
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, Header, HTTPException
 from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.rag.workflow import ask
 from app.rag.vectorstore import add_documents
 from app.services.ingestion import load_file, chunk_documents, SUPPORTED
 from app.services.audit import write_audit, log_event, get_connection
+from app.services.database import (
+    get_database_overview,
+    create_support_ticket,
+    list_support_tickets,
+    resolve_support_ticket,
+)
 from app.services.guardrails import check_input_guardrail
 from app.services.memory import get_history, save_turn, list_messages
 from app.services.hitl import detect_hitl_trigger, create_approval_request, list_approvals, decide_approval
@@ -39,6 +45,9 @@ class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=3000)
     conversation_id: str | None = None
     kb_namespace: str | None = None
+    user_timezone: str | None = None
+    user_role: str = "user"
+    user_name: str = ""
 
 
 class ApprovalDecisionRequest(BaseModel):
@@ -50,6 +59,15 @@ class FeedbackRequest(BaseModel):
     conversation_id: str = ""
     rating: int = Field(ge=-1, le=1)
     note: str = Field(default="", max_length=500)
+
+
+class CreateTicketRequest(BaseModel):
+    user_name: str = Field(default="User", min_length=1, max_length=120)
+    question: str = Field(min_length=2, max_length=2000)
+
+
+class ResolveTicketRequest(BaseModel):
+    answer: str = Field(min_length=2, max_length=4000)
 
 
 @router.get("/health")
@@ -85,8 +103,9 @@ def chat(payload: ChatRequest):
             detail=f"Input guardrail blocked this request ({guard.reason}).",
         )
 
-    # 3. Human-in-the-Loop (HITL) gate for sensitive actions
-    if settings.hitl_enabled:
+    # 3. Human-in-the-Loop (HITL) gate for sensitive actions (User mode only; Admin can run CRUD directly)
+    is_admin = (payload.user_role or "").lower() == "admin"
+    if settings.hitl_enabled and not is_admin:
         hitl_reason = detect_hitl_trigger(payload.question)
         if hitl_reason:
             approval = create_approval_request(payload.question, hitl_reason, requester="user")
@@ -122,6 +141,10 @@ def chat(payload: ChatRequest):
             history=prior,
             kb_namespace=active_ns,
             strict_user_kb=is_user_kb,
+            conversation_id=conv_id,
+            user_timezone=payload.user_timezone or "Asia/Kolkata",
+            user_role=payload.user_role,
+            user_name=payload.user_name or "Avtar",
         )
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
 
@@ -149,6 +172,7 @@ def chat(payload: ChatRequest):
             "conversation_id": conv_id,
             "kb_namespace": active_ns,
             "latency_ms": latency_ms,
+            "offer_ticket": result["source_used"] == "insufficient_evidence",
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
@@ -172,13 +196,21 @@ def submit_feedback(payload: FeedbackRequest):
 
 
 @router.get("/approvals")
-def get_approvals():
+def get_approvals(x_user_role: str = Header(default="user")):
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin mode required to view approvals")
     return {"approvals": list_approvals()}
 
 
 @router.post("/approvals/{approval_id}/decision")
-def review_approval(approval_id: str, payload: ApprovalDecisionRequest):
-    record = decide_approval(approval_id, payload.approve, reviewer="reviewer", note=payload.note)
+def review_approval(
+    approval_id: str,
+    payload: ApprovalDecisionRequest,
+    x_user_role: str = Header(default="user"),
+):
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin mode required to decide approvals")
+    record = decide_approval(approval_id, payload.approve, reviewer="admin", note=payload.note)
     if not record:
         raise HTTPException(status_code=404, detail="Pending approval not found")
     return {"approval": record, "executed": False}
@@ -187,6 +219,41 @@ def review_approval(approval_id: str, payload: ApprovalDecisionRequest):
 @router.get("/admin/observability")
 def admin_observability():
     return get_observability_summary()
+
+
+@router.get("/db/overview")
+def db_overview():
+    return get_database_overview()
+
+
+@router.post("/tickets")
+def create_ticket(payload: CreateTicketRequest):
+    ticket = create_support_ticket(payload.user_name, payload.question)
+    log_event(payload.user_name, "support_ticket_created", {"ticket_id": ticket["id"]})
+    return {"ticket": ticket}
+
+
+@router.get("/tickets")
+def get_tickets(
+    x_user_role: str = Header(default="user"),
+    x_user_name: str = Header(default=""),
+):
+    return {"tickets": list_support_tickets(user_role=x_user_role, user_name=x_user_name)}
+
+
+@router.post("/tickets/{ticket_id}/resolve")
+def resolve_ticket(
+    ticket_id: int,
+    payload: ResolveTicketRequest,
+    x_user_role: str = Header(default="user"),
+):
+    if (x_user_role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin mode required to resolve tickets")
+    ticket = resolve_support_ticket(ticket_id, payload.answer, resolved_by="admin")
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    log_event("admin", "support_ticket_resolved", {"ticket_id": ticket_id})
+    return {"ticket": ticket}
 
 
 @router.post("/ingest")

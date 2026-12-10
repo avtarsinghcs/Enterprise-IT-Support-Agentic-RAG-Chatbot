@@ -7,6 +7,7 @@ from app.api.routes import router
 from app.core.config import get_settings, BASE_DIR
 from app.core.logging import configure_logging
 from app.services.audit import init_db, get_connection
+from app.services.database import init_enterprise_db
 from app.services.observability import initialize_observability
 
 
@@ -14,6 +15,7 @@ configure_logging()
 initialize_observability()
 settings = get_settings()
 init_db()
+init_enterprise_db()
 
 
 app = FastAPI(title=settings.app_name, version="1.0.0")
