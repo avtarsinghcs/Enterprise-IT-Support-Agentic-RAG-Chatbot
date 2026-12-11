@@ -32,6 +32,7 @@ services:
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
+      - ./tests/evaluation/reports:/app/tests/evaluation/reports
     restart: unless-stopped
 
 volumes:

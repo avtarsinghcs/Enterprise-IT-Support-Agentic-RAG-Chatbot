@@ -61,6 +61,45 @@ def flush_langfuse() -> None:
             log.debug("Langfuse flush failed", exc_info=True)
 
 
+def get_langfuse_client():
+    """Return the existing initialized Langfuse client (or None if disabled)."""
+    return _langfuse_client
+
+
+def send_eval_scores_to_langfuse(
+    experiment_id: str,
+    test_id: str,
+    category: str,
+    scores: dict[str, float | None],
+    metadata: dict | None = None,
+) -> str | None:
+    """Record evaluation scores in the existing Langfuse project without breaking existing tracing.
+
+    Returns the Langfuse trace ID if created, otherwise None.
+    """
+    if not _langfuse_enabled or _langfuse_client is None:
+        return None
+    try:
+        with _langfuse_client.start_as_current_span(
+            name=f"eval:{experiment_id}:{test_id}",
+            metadata={"experiment_id": experiment_id, "test_id": test_id, "category": category, **(metadata or {})},
+        ) as span:
+            trace_id = getattr(span, "trace_id", None)
+            for name, value in scores.items():
+                if value is None:
+                    continue
+                _langfuse_client.create_score(
+                    trace_id=trace_id,
+                    name=name,
+                    value=float(value),
+                    comment=f"experiment={experiment_id} test_id={test_id} category={category}",
+                )
+            return trace_id
+    except Exception:
+        log.debug("Failed sending eval score to Langfuse for %s", test_id, exc_info=True)
+        return None
+
+
 def new_request_id() -> str:
     req_id = str(uuid.uuid4())[:12]
     current_request_id.set(req_id)

@@ -1,0 +1,21 @@
+record_id,employee_id,employee_name,department,job_title,employment_type,date_of_joining,work_email,phone_number,office_location,reporting_manager_id,monthly_salary_inr,annual_ctc_inr,annual_leave_entitlement,annual_leaves_taken_ytd,annual_leaves_remaining,working_days_in_sample_month,present_days_in_sample_month,absent_days_in_sample_month,week_off_days_in_sample_month,holidays_in_sample_month,paid_leaves_in_sample_month,unpaid_leaves_in_sample_month,sick_leaves_in_sample_month,work_from_home_days_in_sample_month,employment_status
+2001,EMP-1001,Aarav Sharma,Engineering,Software Engineer,Full-time,2023-04-10,aarav.sharma@example.com,+91-9000001001,Bengaluru,Manager-01,85000,1020000,25,8,17,22,2,0,0,2,1,1,1,0,Active
+2002,EMP-1002,Meera Iyer,Finance,Financial Analyst,Full-time,2022-08-15,meera.iyer@example.com,+91-9000001002,Bengaluru,Manager-02,72000,864000,25,12,13,21,3,1,0,1,0,1,0,1,Active
+2003,EMP-1003,Kabir Singh,Sales,Account Executive,Full-time,2024-01-08,kabir.singh@example.com,+91-9000001003,Delhi,Manager-03,68000,816000,25,5,20,23,1,0,0,1,0,0,0,0,Active
+2004,EMP-1004,Diya Patel,Human Resources,HR Associate,Full-time,2021-11-22,diya.patel@example.com,+91-9000001004,Mumbai,Manager-04,61000,732000,25,15,10,20,4,1,0,2,1,1,0,1,Active
+2005,EMP-1005,Rohan Gupta,Engineering,Backend Developer,Full-time,2020-06-01,rohan.gupta@example.com,+91-9000001005,Bengaluru,Manager-01,110000,1320000,25,18,7,19,5,1,1,2,1,1,1,1,Active
+2006,EMP-1006,Ishita Rao,Customer Success,Support Specialist,Full-time,2023-09-18,ishita.rao@example.com,+91-9000001006,Hyderabad,Manager-05,54000,648000,25,7,18,22,2,0,0,1,1,0,0,0,Active
+2007,EMP-1007,Dev Malhotra,Product,Product Analyst,Full-time,2022-02-14,dev.malhotra@example.com,+91-9000001007,Bengaluru,Manager-06,78000,936000,25,10,15,21,2,1,0,1,0,0,1,0,Active
+2008,EMP-1008,Sana Khan,Finance,Accounts Executive,Full-time,2024-05-06,sana.khan@example.com,+91-9000001008,Mumbai,Manager-02,57000,684000,25,4,21,23,1,0,0,0,0,1,0,0,Active
+2009,EMP-1009,Arjun Mehta,Engineering,Data Engineer,Full-time,2019-10-21,arjun.mehta@example.com,+91-9000001009,Pune,Manager-01,125000,1500000,25,20,5,18,6,2,1,2,1,1,1,1,Active
+2010,EMP-1010,Nisha Kapoor,Marketing,Marketing Executive,Full-time,2023-01-16,nisha.kapoor@example.com,+91-9000001010,Delhi,Manager-07,65000,780000,25,9,16,22,2,0,0,1,0,1,0,0,Active
+2011,EMP-1011,Aditya Bose,Engineering,QA Engineer,Full-time,2021-07-12,aditya.bose@example.com,+91-9000001011,Bengaluru,Manager-01,76000,912000,25,14,11,20,3,1,0,1,1,0,0,0,Active
+2012,EMP-1012,Tara Joshi,Human Resources,Talent Acquisition Specialist,Full-time,2022-12-05,tara.joshi@example.com,+91-9000001012,Pune,Manager-04,69000,828000,25,6,19,22,2,0,0,1,0,1,0,0,Active
+2013,EMP-1013,Vivaan Reddy,Sales,Sales Manager,Full-time,2018-03-19,vivaan.reddy@example.com,+91-9000001013,Hyderabad,Manager-03,135000,1620000,25,16,9,19,4,1,1,1,1,0,1,0,Active
+2014,EMP-1014,Maya Fernandes,Customer Success,Customer Success Manager,Full-time,2020-09-07,maya.fernandes@example.com,+91-9000001014,Mumbai,Manager-05,98000,1176000,25,11,14,21,2,1,0,1,0,0,0,0,Active
+2015,EMP-1015,Neil Chawla,Product,Product Manager,Full-time,2017-05-29,neil.chawla@example.com,+91-9000001015,Bengaluru,Manager-06,145000,1740000,25,19,6,18,5,1,1,2,1,1,1,0,Active
+2016,EMP-1016,Anika Sen,Finance,Finance Manager,Full-time,2019-02-11,anika.sen@example.com,+91-9000001016,Delhi,Manager-02,128000,1536000,25,13,12,20,3,1,0,1,0,1,0,0,Active
+2017,EMP-1017,Karan Bedi,Engineering,DevOps Engineer,Full-time,2024-02-19,karan.bedi@example.com,+91-9000001017,Pune,Manager-01,92000,1104000,25,3,22,24,1,0,0,0,0,0,0,0,Active
+2018,EMP-1018,Zoya Ali,Marketing,Content Strategist,Full-time,2021-04-26,zoya.ali@example.com,+91-9000001018,Hyderabad,Manager-07,71000,852000,25,17,8,19,4,1,0,1,1,1,0,0,Active
+2019,EMP-1019,Reyansh Kulkarni,Engineering,ML Engineer,Full-time,2022-10-03,reyansh.kulkarni@example.com,+91-9000001019,Bengaluru,Manager-01,118000,1416000,25,8,17,22,2,0,0,1,0,1,0,0,Active
+2020,EMP-1020,Aisha Thomas,Customer Success,Support Analyst,Contract,2025-01-13,aisha.thomas@example.com,+91-9000001020,Chennai,Manager-05,48000,576000,20,6,14,22,1,0,0,1,0,0,0,0,Active

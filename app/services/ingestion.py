@@ -11,7 +11,7 @@ from app.services.multimodal import describe_image_bytes
 logger = logging.getLogger(__name__)
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
-SUPPORTED = {".pdf", ".txt", ".md", ".docx", *IMAGE_EXTENSIONS}
+SUPPORTED = {".pdf", ".txt", ".md", ".docx", ".csv", *IMAGE_EXTENSIONS}
 
 MIME_BY_SUFFIX = {
     ".png": "image/png",

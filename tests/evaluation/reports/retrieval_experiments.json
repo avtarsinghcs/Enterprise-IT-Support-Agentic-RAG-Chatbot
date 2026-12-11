@@ -1,0 +1,94 @@
+{
+  "created_at": "2026-12-10T23:42:24.736693+00:00",
+  "kb_files_evaluated": [
+    "company_it_handbook.md",
+    "service_desk_runbook.md",
+    "Singh_Company_Internal_IT_Support_Handbook.pdf"
+  ],
+  "experiments": [
+    {
+      "name": "chunk500_ov60_k4_tfidf",
+      "chunk_size": 500,
+      "chunk_overlap": 60,
+      "top_k": 4,
+      "strategy": "tfidf_vector_proxy",
+      "rerank": false,
+      "num_chunks": 24,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8205,
+      "ndcg_at_k": 0.8722,
+      "hit_rate": 1.0
+    },
+    {
+      "name": "chunk900_ov120_k2_tfidf",
+      "chunk_size": 900,
+      "chunk_overlap": 120,
+      "top_k": 2,
+      "strategy": "tfidf_vector_proxy",
+      "rerank": false,
+      "num_chunks": 14,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8846,
+      "ndcg_at_k": 0.9148,
+      "hit_rate": 1.0
+    },
+    {
+      "name": "chunk900_ov120_k4_tfidf_baseline",
+      "chunk_size": 900,
+      "chunk_overlap": 120,
+      "top_k": 4,
+      "strategy": "tfidf_vector_proxy",
+      "rerank": false,
+      "num_chunks": 14,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8846,
+      "ndcg_at_k": 0.9148,
+      "hit_rate": 1.0
+    },
+    {
+      "name": "chunk900_ov120_k4_hybrid",
+      "chunk_size": 900,
+      "chunk_overlap": 120,
+      "top_k": 4,
+      "strategy": "hybrid_bm25_tfidf",
+      "rerank": false,
+      "num_chunks": 14,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8462,
+      "ndcg_at_k": 0.8864,
+      "hit_rate": 1.0
+    },
+    {
+      "name": "chunk900_ov120_k4_hybrid_rerank",
+      "chunk_size": 900,
+      "chunk_overlap": 120,
+      "top_k": 4,
+      "strategy": "hybrid_bm25_tfidf",
+      "rerank": true,
+      "num_chunks": 14,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8654,
+      "ndcg_at_k": 0.9006,
+      "hit_rate": 1.0
+    },
+    {
+      "name": "chunk1200_ov200_k6_hybrid_rerank",
+      "chunk_size": 1200,
+      "chunk_overlap": 200,
+      "top_k": 6,
+      "strategy": "hybrid_bm25_tfidf",
+      "rerank": true,
+      "num_chunks": 10,
+      "cases_evaluated": 26,
+      "recall_at_k": 1.0,
+      "mrr": 0.8974,
+      "ndcg_at_k": 0.929,
+      "hit_rate": 1.0
+    }
+  ]
+}

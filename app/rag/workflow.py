@@ -11,7 +11,7 @@ from app.services.guardrails import check_output_guardrail, wrap_untrusted_evide
 from app.services.mcp_client import call_datetime_mcp_tool
 from app.services.observability import trace_span, get_langfuse_handler, flush_langfuse
 from app.services.text_to_sql import run_text_to_sql
-from app.services.database import get_db_dialect
+from app.services.database import get_db_dialect, get_schema_description
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -68,12 +68,16 @@ def route_question(state: AgentState):
     router = llm().with_structured_output(RouteDecision, method="json_mode")
     hist = format_history(state.get("history", []))
     hist_block = f"\nRecent conversation:\n{hist}\n" if hist else ""
+    live_schema = get_schema_description()
     if state.get("strict_user_kb"):
         prompt = f"""
 You route messages for a multimodal Enterprise RAG assistant with live SQL Database and MCP DateTime tools.
-Use sql for ANY question about employees, salaries, highest/biggest earner, leave balance, departments, managers, IT tickets, all employee records, or adding/updating/deleting database records.
+Active SQL Database tables:
+{live_schema}
+
+Use sql for ANY question about rows, numbers, salaries, records, people, counts, rankings, or adding/updating/deleting data in the active SQL Database tables above.
 Use datetime for ANY question asking for the current time, current date, today's day of the week, timezone conversions, or days between/until dates.
-Use kb for ANY question about uploaded documents, policies, PDFs, images, charts, graphs, summaries, or follow-ups.
+Use kb for ANY question about uploaded documents, handbooks, policies, PDFs, images, charts, graphs, summaries, or follow-ups.
 Use direct ONLY for pure greetings (hi, hello) or thanks.
 {hist_block}
 Question: {state['question']}
@@ -82,7 +86,10 @@ Return valid JSON like {{"route":"kb"}}, {{"route":"sql"}}, or {{"route":"dateti
     else:
         prompt = f"""
 You route messages for an Enterprise RAG assistant with live SQL Database and MCP DateTime tools.
-Use sql for ANY question about individual employee records, salaries, highest/biggest earner, a person's own leave balance ("my leave balance"), departments, managers, IT tickets, all employee records, or adding/updating/deleting database records.
+Active SQL Database tables:
+{live_schema}
+
+Use sql for ANY question about individual employee records, salaries, highest/biggest earner, a person's own leave balance ("my leave balance"), rows/columns in the active SQL Database tables above, or adding/updating/deleting database records.
 Use datetime for ANY question asking for the current time, current date, today's day of the week, timezone conversions, or days between/until dates.
 Use kb for questions about company policies (e.g. paid leaves allowed in our company, VPN, password reset, MFA, laptop setup, benefits, HR/IT rules), software access, security, email, devices, troubleshooting, or follow-up questions about an earlier policy topic.
 Use direct only for greetings, thanks, or casual chat that needs no company knowledge (or asking what we just talked about).
@@ -326,10 +333,12 @@ def sql_query(state: AgentState):
 
     answer = llm().invoke(f"""
 You are an Enterprise RAG SQL assistant ({dialect}, role={role.upper()}).
-Answer the user's request clearly and concisely using ONLY the live database result below.
-If multiple rows are returned, format them cleanly as a markdown table.
-If an INSERT/UPDATE/DELETE succeeded, confirm what was changed and how many rows were affected.
-Include the executed SQL inside a ```sql code block at the end.
+Answer the user's request clearly and concisely in clean, readable text and bullet points using ONLY the live database result below.
+- Format individual records as neat key-value bullet points (e.g. `- **Employee Name:** Zoya Ali`, `- **Department:** ...`, `- **Monthly Salary:** ...`).
+- Do NOT render wide markdown tables (never use a table with more than 4 columns).
+- For multiple records, summarize each record cleanly with numbered items or short bullets.
+- If an INSERT/UPDATE/DELETE succeeded, confirm what was changed and how many rows were affected.
+- Include the executed SQL inside a ```sql code block at the end.
 
 User request: {state['question']}
 Executed SQL: {res.sql}

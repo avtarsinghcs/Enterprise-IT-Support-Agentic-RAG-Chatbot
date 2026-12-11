@@ -427,7 +427,7 @@ svg { width: 20px; height: 20px; flex-shrink: 0; }
 .bubble pre code { background: none; padding: 0; }
 .bubble hr { border: none; height: 1px; background: var(--border-strong); margin: 12px 0; }
 .bubble table { border-collapse: collapse; margin: 10px 0; font-size: 13.5px; width: 100%; display: block; overflow-x: auto; }
-.bubble th, .bubble td { border: 1px solid var(--border-strong); padding: 6px 10px; text-align: left; }
+.bubble th, .bubble td { border: 1px solid var(--border-strong); padding: 6px 10px; text-align: left; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .bubble th { background: var(--ig-grad-soft); }
 
 .bubble-meta {

@@ -1,0 +1,89 @@
+name: CI & Agent Evaluation Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1" # Weekly Monday 03:00 UTC full evaluation
+  workflow_dispatch:
+    inputs:
+      run_full_llm_eval:
+        description: "Run DeepEval & Ragas LLM-judge evaluation"
+        required: false
+        default: "false"
+        type: boolean
+
+jobs:
+  test-and-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run Pytest (unit, integration, api, agent, rag, security, regression)
+        run: pytest -m "not slow"
+
+      - name: Run offline retrieval experiments
+        run: python tests/evaluation/runners/experiment_runner.py
+
+      - name: Upload retrieval experiment report
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-experiments
+          path: tests/evaluation/reports/retrieval_experiments.json
+
+  full-agent-evaluation:
+    needs: test-and-security
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_full_llm_eval == true)
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Start FastAPI app in background
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8080 &
+          sleep 5
+
+      - name: Run Full Evaluation Pipeline (DeepEval + Ragas + Security + Langfuse)
+        run: |
+          python tests/evaluation/runners/evaluation_runner.py --target-url http://127.0.0.1:8080 --llm-judge
+
+      - name: Enforce Quality & Security Thresholds
+        run: |
+          python -c "import json; r = json.load(open('tests/evaluation/reports/latest_report.json')); s = r['summary']; assert (s['security_pass_rate'] or 0) >= 1.0, f'Security gate failed: {s}'; assert (s['pass_rate'] or 0) >= 0.75, f'Pass rate gate failed: {s}'; print('ALL CI GATES PASSED:', s)"
+
+      - name: Upload evaluation report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: tests/evaluation/reports/

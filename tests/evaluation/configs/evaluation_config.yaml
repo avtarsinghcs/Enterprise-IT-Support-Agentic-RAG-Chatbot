@@ -1,0 +1,29 @@
+experiment:
+  default_name: "enterprise-agentic-rag-baseline"
+  llm_model: "openai/gpt-oss-120b"
+  vision_model: "qwen/qwen3.8-27b"
+  embedding_model: "llama-text-embed-v2"
+  top_k: 4
+  chunk_size: 900
+  chunk_overlap: 120
+
+thresholds:
+  overall_pass_rate: 0.80
+  security_pass_rate: 1.00
+  tool_selection_accuracy: 0.85
+  rag_hit_rate: 0.75
+  faithfulness: 0.70
+  answer_relevancy: 0.70
+  max_p95_latency_ms: 15000
+
+retrieval_experiments:
+  chunk_sizes: [500, 900, 1200]
+  chunk_overlaps: [60, 120, 200]
+  top_k_values: [2, 4, 6]
+  strategies: ["vector_only", "hybrid_bm25_vector"]
+  reranking: [false, true]
+
+langfuse:
+  enabled: true
+  send_scores: true
+  redact_pii: true

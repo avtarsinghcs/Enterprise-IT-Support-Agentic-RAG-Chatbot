@@ -359,7 +359,8 @@
         sendBtn.disabled = on;
         sendBtn.classList.toggle('loading', on);
         statusDot.classList.toggle('busy', on);
-        statusText.textContent = on ? 'Thinking…' : 'Online · Private KB first';
+        if (on) statusText.textContent = 'Thinking…';
+        else refreshKbScopeUI();
     }
 
     function updateStats(source) {
@@ -588,9 +589,24 @@
         if (tone) el.classList.add(tone);
     }
 
+    let sharedWorkspace = null;
+
+    async function syncWorkspaceState() {
+        try {
+            const r = await fetch('/api/workspace');
+            if (r.ok) {
+                sharedWorkspace = await r.json();
+                refreshKbScopeUI();
+            }
+        } catch { /* ignore */ }
+    }
+
     function refreshKbScopeUI() {
         const bar = $('uploadedFilesBar');
         const list = $('uploadedFilesList');
+        const wsFiles = sharedWorkspace?.active_kb_files || [];
+        const wsCsvs = sharedWorkspace?.active_csv_tables || [];
+
         if (userKbNamespace && userUploadedFiles.length) {
             kbScopePill.innerHTML = `<span>Your Data (${userUploadedFiles.length} file${userUploadedFiles.length > 1 ? 's' : ''})</span>`;
             adminModalSub.textContent = `Answering strictly from your ${userUploadedFiles.length} uploaded file(s)`;
@@ -599,14 +615,27 @@
             list.innerHTML = userUploadedFiles.map((f) =>
                 `<div class="obs-row"><span>${escapeHtml(f.file)}</span><code>${f.chunks} chunks</code></div>`
             ).join('');
+        } else if (sharedWorkspace && (sharedWorkspace.is_custom_kb || wsCsvs.length)) {
+            const parts = [];
+            if (wsFiles.length) parts.push(`${wsFiles.length} KB doc${wsFiles.length > 1 ? 's' : ''}`);
+            if (wsCsvs.length) parts.push(`${wsCsvs.length} SQL table${wsCsvs.length > 1 ? 's' : ''}`);
+            kbScopePill.innerHTML = `<span>Company KB (${parts.join(' · ')})</span>`;
+            adminModalSub.textContent = 'Active shared KB & PostgreSQL CSV tables (used by both User & Admin)';
+            statusText.textContent = `Online · Shared ${parts.join(' + ')}`;
+            bar.classList.remove('hidden');
+            list.innerHTML = [
+                ...wsFiles.map((f) => `<div class="obs-row"><span>📄 ${escapeHtml(f.file)}</span><code>${f.chunks} chunks</code></div>`),
+                ...wsCsvs.map((t) => `<div class="obs-row"><span>🗄️ PostgreSQL: ${escapeHtml(t)}</span><code>Active SQL</code></div>`),
+            ].join('');
         } else {
             kbScopePill.innerHTML = '<span>Enterprise RAG KB</span>';
-            adminModalSub.textContent = 'Using Enterprise RAG KB (upload files to switch to your own data)';
+            adminModalSub.textContent = 'Using Enterprise RAG KB (Admin uploads switch KB & CSV tables for everyone)';
             statusText.textContent = 'Online · Enterprise RAG KB';
             bar.classList.add('hidden');
         }
     }
     refreshKbScopeUI();
+    syncWorkspaceState();
 
     function switchAdminTab(tab) {
         if (tab === 'approvals' && userRole !== 'admin') tab = 'upload';
@@ -718,31 +747,42 @@
             const r = await fetch('/api/db/overview');
             const d = await r.json();
             if (!r.ok) throw new Error(d.detail || 'Failed to load DB');
-            $('dbDialectLabel').textContent = `Live ${d.dialect} Database (${d.employees.length} employees · ${d.it_tickets.length} tickets)`;
-            if (userRole !== 'admin') {
-                const me = (userName || 'Avtar').toLowerCase().split(' ')[0];
-                const myEmp = (d.employees || []).filter((e) => e.name.toLowerCase().includes(me));
-                const myTkt = (d.it_tickets || []).filter((t) => t.employee_name.toLowerCase().includes(me));
-                box.innerHTML = `
+            const tablesObj = d.tables || {};
+            const tableNames = Object.keys(tablesObj);
+            $('dbDialectLabel').textContent = `Live ${d.dialect} Database (${tableNames.join(', ')})`;
+
+            const renderTable = (tname, rows) => {
+                let displayRows = rows || [];
+                if (userRole !== 'admin') {
+                    const me = (userName || 'Avtar').toLowerCase().split(' ')[0];
+                    displayRows = displayRows.filter((row) => {
+                        for (const k of ['name', 'employee_name', 'full_name', 'username', 'employee', 'user_name']) {
+                            if (row[k] !== undefined && row[k] !== null) {
+                                return String(row[k]).toLowerCase().includes(me);
+                            }
+                        }
+                        return false;
+                    });
+                }
+                const title = userRole !== 'admin'
+                    ? `🔒 ${tname} (Filtered to ${userName}: ${displayRows.length} rows)`
+                    : `🗄️ ${tname} (${displayRows.length} rows)`;
+                if (!displayRows.length) {
+                    return `<div class="obs-block"><h4>${escapeHtml(title)}</h4><div class="muted">No matching rows.</div></div>`;
+                }
+                const keys = Object.keys(displayRows[0]).filter((k) => k !== 'id').slice(0, 4);
+                return `
                     <div class="obs-block">
-                        <h4>🔒 Restricted User View (${escapeHtml(userName)}) — Switch to Admin to see all rows</h4>
-                        ${myEmp.map((e) => `<div class="obs-row"><span>${escapeHtml(e.name)} · ${escapeHtml(e.department)}</span><code>$${e.salary.toLocaleString()} · ${e.leave_balance}d leave</code></div>`).join('') || '<div class="muted">No matching employee record.</div>'}
-                    </div>
-                    <div class="obs-block">
-                        <h4>Your IT Tickets (${myTkt.length})</h4>
-                        ${myTkt.map((t) => `<div class="obs-row"><span>#${t.id} ${escapeHtml(t.title)}</span><code>${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</code></div>`).join('') || '<div class="muted">No tickets found.</div>'}
+                        <h4>${escapeHtml(title)}</h4>
+                        ${displayRows.slice(0, 25).map((row) => {
+                            const left = keys.slice(0, 2).map((k) => row[k]).filter((v) => v !== null && v !== undefined).join(' · ');
+                            const right = keys.slice(2, 4).map((k) => `${k}:${row[k]}`).join(' · ');
+                            return `<div class="obs-row"><span>#${row.id} ${escapeHtml(String(left))}</span><code>${escapeHtml(String(right))}</code></div>`;
+                        }).join('')}
                     </div>`;
-                return;
-            }
-            box.innerHTML = `
-                <div class="obs-block">
-                    <h4>Employees (${d.employees.length})</h4>
-                    ${d.employees.map((e) => `<div class="obs-row"><span>#${e.id} ${escapeHtml(e.name)} (${escapeHtml(e.department)})</span><code>$${e.salary.toLocaleString()} · ${e.leave_balance}d</code></div>`).join('')}
-                </div>
-                <div class="obs-block">
-                    <h4>IT Tickets (${d.it_tickets.length})</h4>
-                    ${d.it_tickets.map((t) => `<div class="obs-row"><span>#${t.id} ${escapeHtml(t.employee_name)}: ${escapeHtml(t.title)}</span><code>${escapeHtml(t.priority)} · ${escapeHtml(t.status)}</code></div>`).join('')}
-                </div>`;
+            };
+
+            box.innerHTML = tableNames.map((t) => renderTable(t, tablesObj[t])).join('') || '<div class="muted">No tables loaded.</div>';
         } catch (err) {
             box.innerHTML = `<div class="upload-status err">${escapeHtml(err.message)}</div>`;
         }
@@ -810,11 +850,18 @@
 
     async function loadObservability() {
         const box = $('obsContent');
-        box.innerHTML = '<div class="muted">Loading metrics…</div>';
+        box.innerHTML = '<div class="muted">Loading metrics &amp; evaluation reports…</div>';
+        const fmtPct = (v) => (v === null || v === undefined ? 'N/A' : `${(v * 100).toFixed(1)}%`);
+        const fmtNum = (v, unit = '') => (v === null || v === undefined ? 'N/A' : `${v}${unit}`);
         try {
-            const r = await fetch('/api/admin/observability');
-            const d = await r.json();
-            if (!r.ok) throw new Error(d.detail || 'Failed to load metrics');
+            const [rObs, rEval] = await Promise.all([
+                fetch('/api/admin/observability'),
+                fetch('/api/eval/reports'),
+            ]);
+            const d = await rObs.json();
+            const ev = rEval.ok ? await rEval.json() : {};
+            if (!rObs.ok) throw new Error(d.detail || 'Failed to load metrics');
+
             const guardTotal = (d.guardrails || []).reduce((acc, x) => acc + x.count, 0);
             const nodeRows = (d.node_latencies || []).map((n) =>
                 `<div class="obs-row"><code>${escapeHtml(n.span)}</code><span>${n.avg_ms} ms (${n.calls}×)</span></div>`
@@ -823,13 +870,50 @@
                 `<div class="obs-row"><code>${escapeHtml(g.action)}</code><span>${g.count}</span></div>`
             ).join('') || '<div class="muted">No guardrail blocks recorded.</div>';
 
+            let evalHtml = '<div class="obs-block"><h4>Evaluation Suite</h4><div class="muted">No evaluation report yet. Run <code>python tests/evaluation/runners/evaluation_runner.py</code>.</div></div>';
+            if (ev.latest_report && ev.latest_report.summary) {
+                const s = ev.latest_report.summary;
+                const cases = ev.latest_report.results || [];
+                const failedRows = cases.filter((c) => !c.passed).slice(0, 8).map((c) =>
+                    `<div class="obs-row"><code>${escapeHtml(c.test_id)} (${escapeHtml(c.category)})</code><span>${escapeHtml(c.failure_reason || 'Failed')}</span></div>`
+                ).join('') || '<div class="muted">0 failed cases in latest run.</div>';
+                const caseRows = cases.slice(0, 12).map((c) =>
+                    `<div class="obs-row"><code>${c.passed ? '✓' : '✕'} ${escapeHtml(c.test_id)}</code><span>${escapeHtml(c.actual_outcome)} · ${c.latency_ms}ms${c.langfuse_trace_id ? ' · LF' : ''}</span></div>`
+                ).join('');
+
+                evalHtml = `
+                    <div class="obs-block">
+                        <h4>Evaluation Report: ${escapeHtml(ev.latest_report.experiment_id)}</h4>
+                        <div class="obs-row"><span>Pass Rate (${s.passed}/${s.total_cases})</span><code>${fmtPct(s.pass_rate)}</code></div>
+                        <div class="obs-row"><span>Security Pass Rate</span><code>${fmtPct(s.security_pass_rate)}</code></div>
+                        <div class="obs-row"><span>Tool Selection Accuracy</span><code>${fmtPct(s.tool_selection_accuracy)}</code></div>
+                        <div class="obs-row"><span>Retrieval Hit Rate / MRR / NDCG</span><code>${fmtPct(s.retrieval_hit_rate)} / ${fmtNum(s.retrieval_mrr)} / ${fmtNum(s.retrieval_ndcg)}</code></div>
+                        <div class="obs-row"><span>DeepEval Correctness / Faithfulness</span><code>${fmtNum(s.answer_correctness)} / ${fmtNum(s.deepeval_faithfulness)}</code></div>
+                        <div class="obs-row"><span>Ragas Faithfulness / Relevancy</span><code>${fmtNum(s.ragas_faithfulness)} / ${fmtNum(s.ragas_answer_relevancy)}</code></div>
+                        <div class="obs-row"><span>Latency P50 / P95 / P99</span><code>${fmtNum(s.p50_latency_ms, 'ms')} / ${fmtNum(s.p95_latency_ms, 'ms')} / ${fmtNum(s.p99_latency_ms, 'ms')}</code></div>
+                    </div>
+                    <div class="obs-block"><h4>Sampled Test Cases (${cases.length} total)</h4>${caseRows}</div>
+                    <div class="obs-block"><h4>Failures</h4>${failedRows}</div>
+                `;
+            }
+
+            let retExpHtml = '';
+            if (ev.retrieval_experiments && (ev.retrieval_experiments.experiments || []).length) {
+                const expRows = ev.retrieval_experiments.experiments.map((e) =>
+                    `<div class="obs-row"><code>${escapeHtml(e.name)}</code><span>Hit ${fmtPct(e.hit_rate)} · MRR ${e.mrr} · NDCG ${e.ndcg_at_k}</span></div>`
+                ).join('');
+                retExpHtml = `<div class="obs-block"><h4>Retrieval Experiments (Chunk/Overlap/Top-K/Hybrid)</h4>${expRows}</div>`;
+            }
+
             box.innerHTML = `
                 <div class="obs-grid">
-                    <div class="obs-kpi"><b>${d.total_queries}</b><small>Total queries</small></div>
-                    <div class="obs-kpi"><b>${d.avg_latency_ms} ms</b><small>Avg latency</small></div>
+                    <div class="obs-kpi"><b>${d.total_queries}</b><small>Live queries (${d.langfuse_enabled ? 'Langfuse ON' : 'SQLite'})</small></div>
+                    <div class="obs-kpi"><b>${d.avg_latency_ms} ms</b><small>Avg runtime latency</small></div>
                     <div class="obs-kpi"><b>${guardTotal}</b><small>Guardrail blocks</small></div>
                     <div class="obs-kpi"><b>${d.memory?.conversations || 0}</b><small>Conversations (${d.memory?.messages || 0} msgs)</small></div>
                 </div>
+                ${evalHtml}
+                ${retExpHtml}
                 <div class="obs-block"><h4>Node Latencies (Avg)</h4>${nodeRows}</div>
                 <div class="obs-block"><h4>Guardrail Events</h4>${guardRows}</div>
             `;
@@ -885,13 +969,17 @@
         showFiles(dt.files);
     });
 
-    $('resetKbBtn').addEventListener('click', () => {
+    $('resetKbBtn').addEventListener('click', async () => {
         userKbNamespace = null;
         userUploadedFiles = [];
         conversationId = null;
         try { localStorage.removeItem('itc-user-ns'); localStorage.removeItem('itc-user-files'); } catch { /* ignore */ }
+        try {
+            const r = await fetch('/api/workspace/reset', { method: 'POST' });
+            if (r.ok) sharedWorkspace = (await r.json()).workspace;
+        } catch { /* ignore */ }
         refreshKbScopeUI();
-        toast('Switched back to Enterprise RAG KB', '🏢');
+        toast('Reset to default Enterprise RAG KB & PostgreSQL tables', '🏢');
     });
 
     uploadBtn.addEventListener('click', async () => {
@@ -905,29 +993,48 @@
         uploadBtn.disabled = true;
         uploadBtn.classList.add('loading');
         progress.classList.remove('hidden');
-        setStatus(uploadStatus, `Scanning & analyzing ${selected.length} file(s) (including charts/images)…`);
+        setStatus(uploadStatus, `Scanning & processing ${selected.length} file(s) (CSV → PostgreSQL, docs/images → KB)…`);
 
         const fd = new FormData();
         selected.forEach((f) => fd.append('files', f));
-        if (userKbNamespace) fd.append('kb_namespace', userKbNamespace);
+        if (userRole !== 'admin' && userKbNamespace) fd.append('kb_namespace', userKbNamespace);
 
         try {
-            const r = await fetch('/api/ingest', { method: 'POST', body: fd });
+            const r = await fetch('/api/ingest', {
+                method: 'POST',
+                headers: { 'X-User-Role': userRole },
+                body: fd,
+            });
             let d = {};
             try { d = await r.json(); } catch { /* ignore */ }
             if (!r.ok) throw new Error(d.detail || 'Upload failed');
 
-            userKbNamespace = d.namespace;
-            userUploadedFiles = [...userUploadedFiles, ...(d.files || [])];
+            if (d.workspace) sharedWorkspace = d.workspace;
+            if (d.scope === 'shared_company') {
+                // Admin upload replaces shared KB for BOTH User & Admin — clear any local session override
+                userKbNamespace = null;
+                userUploadedFiles = [];
+                try { localStorage.removeItem('itc-user-ns'); localStorage.removeItem('itc-user-files'); } catch { /* ignore */ }
+            } else if ((d.files || []).length) {
+                userKbNamespace = d.namespace;
+                userUploadedFiles = [...userUploadedFiles, ...(d.files || [])];
+                try {
+                    localStorage.setItem('itc-user-ns', userKbNamespace);
+                    localStorage.setItem('itc-user-files', JSON.stringify(userUploadedFiles));
+                } catch { /* ignore */ }
+            }
             conversationId = null;
-            try {
-                localStorage.setItem('itc-user-ns', userKbNamespace);
-                localStorage.setItem('itc-user-files', JSON.stringify(userUploadedFiles));
-            } catch { /* ignore */ }
 
             refreshKbScopeUI();
-            setStatus(uploadStatus, `✓ Indexed ${d.files.length} file(s) (${d.total_chunks} chunks). Chatbot now answers strictly from your data!`, 'ok');
-            toast('Your files are live — chatting with your data only', '📚');
+            const parts = [];
+            if ((d.csv_tables || []).length) {
+                parts.push(`PostgreSQL tables: ${d.csv_tables.map((c) => `${c.table} (${c.rows_inserted} rows)`).join(', ')}`);
+            }
+            if ((d.files || []).length) {
+                parts.push(`KB docs: ${d.files.length} file(s) (${d.total_chunks} chunks)`);
+            }
+            setStatus(uploadStatus, `✓ Loaded ${parts.join(' · ')}`, 'ok');
+            toast(d.scope === 'shared_company' ? 'New company KB & CSV active for both User & Admin!' : 'Your files are live!', '📚');
             resetDropzone();
         } catch (e) {
             setStatus(uploadStatus, e.message, 'err');

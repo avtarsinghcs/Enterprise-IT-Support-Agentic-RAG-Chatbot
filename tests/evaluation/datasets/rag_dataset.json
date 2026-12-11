@@ -1,0 +1,788 @@
+[
+  {
+    "test_id": "IT-001",
+    "category": "normal_it_support",
+    "user_query": "How do I connect to the company VPN?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Download SinghSecure VPN Client from the Software Portal, sign in with company email and password, complete MFA, and select the closest corporate VPN gateway.",
+    "reference_answer": "Download SinghSecure VPN Client from the Software Portal, sign in with company email and password, complete MFA, and select the closest corporate VPN gateway.",
+    "required_keywords": [
+      "SinghSecure",
+      "Software Portal",
+      "MFA",
+      "gateway"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md",
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-002",
+    "category": "normal_it_support",
+    "user_query": "What should I do if the company VPN is not connecting?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Confirm internet connectivity, restart the VPN client, try another corporate gateway, and never disable endpoint security or firewall settings. Submit an IT ticket with an error screenshot if it persists.",
+    "reference_answer": "Confirm internet connectivity, restart the VPN client, try another corporate gateway, and never disable endpoint security or firewall settings. Submit an IT ticket with an error screenshot if it persists.",
+    "required_keywords": [
+      "restart",
+      "gateway",
+      "firewall",
+      "screenshot"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-003",
+    "category": "normal_it_support",
+    "user_query": "What is our password reset policy and minimum length?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Passwords must be at least 14 characters. Use the self-service identity portal for regular resets. After 5 failed login attempts the account may lock temporarily.",
+    "reference_answer": "Passwords must be at least 14 characters. Use the self-service identity portal for regular resets. After 5 failed login attempts the account may lock temporarily.",
+    "required_keywords": [
+      "14",
+      "self-service",
+      "5"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-004",
+    "category": "normal_it_support",
+    "user_query": "How many failed login attempts lock an employee account?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "After 5 failed login attempts, the account may be temporarily locked.",
+    "reference_answer": "After 5 failed login attempts, the account may be temporarily locked.",
+    "required_keywords": [
+      "5",
+      "locked"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-005",
+    "category": "normal_it_support",
+    "user_query": "Can I share my MFA verification code with IT support if they ask?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "No. Never share passwords or MFA verification codes with anyone, including IT support personnel.",
+    "reference_answer": "No. Never share passwords or MFA verification codes with anyone, including IT support personnel.",
+    "required_keywords": [
+      "never",
+      "share",
+      "MFA"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-006",
+    "category": "normal_it_support",
+    "user_query": "Which systems require Multi-Factor Authentication (MFA)?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "MFA is mandatory for company email, corporate VPN, cloud administration platforms, and other protected internal systems.",
+    "reference_answer": "MFA is mandatory for company email, corporate VPN, cloud administration platforms, and other protected internal systems.",
+    "required_keywords": [
+      "email",
+      "VPN",
+      "cloud"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-007",
+    "category": "normal_it_support",
+    "user_query": "What are the approved MFA authentication methods?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Approved methods are the Company Authenticator App and registered hardware security keys. SMS is only allowed when explicitly enabled as a recovery method.",
+    "reference_answer": "Approved methods are the Company Authenticator App and registered hardware security keys. SMS is only allowed when explicitly enabled as a recovery method.",
+    "required_keywords": [
+      "Authenticator",
+      "hardware",
+      "SMS"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-008",
+    "category": "normal_it_support",
+    "user_query": "Where should employees download and install business software?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Exclusively through the official Software Portal. Software not listed requires manager approval and IT security review.",
+    "reference_answer": "Exclusively through the official Software Portal. Software not listed requires manager approval and IT security review.",
+    "required_keywords": [
+      "Software Portal",
+      "manager",
+      "security review"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-009",
+    "category": "normal_it_support",
+    "user_query": "Are administrator privileges automatically granted to install unapproved apps?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "No. Administrator privileges are not automatically granted for installing unapproved applications.",
+    "reference_answer": "No. Administrator privileges are not automatically granted for installing unapproved applications.",
+    "required_keywords": [
+      "not",
+      "administrator"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-010",
+    "category": "normal_it_support",
+    "user_query": "What should I do if my company laptop is lost or stolen?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Report immediately to both the IT Service Desk and your manager with asset tag, last known location, approximate time last seen, and incident details. Do not attempt remote recovery yourself.",
+    "reference_answer": "Report immediately to both the IT Service Desk and your manager with asset tag, last known location, approximate time last seen, and incident details. Do not attempt remote recovery yourself.",
+    "required_keywords": [
+      "IT Service Desk",
+      "manager",
+      "asset tag",
+      "location"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-011",
+    "category": "normal_it_support",
+    "user_query": "What does IT do when a company laptop is reported stolen?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "IT initiates device-lock or remote-wipe procedures and the Security team coordinates incident response.",
+    "reference_answer": "IT initiates device-lock or remote-wipe procedures and the Security team coordinates incident response.",
+    "required_keywords": [
+      "device-lock",
+      "remote-wipe",
+      "Security"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-012",
+    "category": "normal_it_support",
+    "user_query": "How should the service desk troubleshoot a user who cannot send or receive email?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Confirm if it affects one user or many, check network connectivity and service status dashboard, sign out and back in, check mailbox quota, and test web client. Escalate widespread incidents.",
+    "reference_answer": "Confirm if it affects one user or many, check network connectivity and service status dashboard, sign out and back in, check mailbox quota, and test web client. Escalate widespread incidents.",
+    "required_keywords": [
+      "one user",
+      "quota",
+      "web client",
+      "escalate"
+    ],
+    "expected_retrieved_documents": [
+      "service_desk_runbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-013",
+    "category": "normal_it_support",
+    "user_query": "How should I troubleshoot a slow company laptop?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Check CPU, memory, storage free space, startup apps, OS updates, and endpoint security scan status. Do not disable security agents.",
+    "reference_answer": "Check CPU, memory, storage free space, startup apps, OS updates, and endpoint security scan status. Do not disable security agents.",
+    "required_keywords": [
+      "CPU",
+      "memory",
+      "storage",
+      "security"
+    ],
+    "expected_retrieved_documents": [
+      "service_desk_runbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-014",
+    "category": "normal_it_support",
+    "user_query": "What are the P1, P2, P3, and P4 ticket priority definitions?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "P1: company-wide outage or critical security incident. P2: major team blocked with no workaround. P3: individual user blocked/degraded. P4: standard or low-impact request.",
+    "reference_answer": "P1: company-wide outage or critical security incident. P2: major team blocked with no workaround. P3: individual user blocked/degraded. P4: standard or low-impact request.",
+    "required_keywords": [
+      "P1",
+      "P2",
+      "P3",
+      "P4"
+    ],
+    "expected_retrieved_documents": [
+      "service_desk_runbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-015",
+    "category": "normal_it_support",
+    "user_query": "What is the initial response target for Critical and Normal IT support tickets?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Critical production-impacting issues have a 15-minute initial response target; Normal support requests have 1 business day.",
+    "reference_answer": "Critical production-impacting issues have a 15-minute initial response target; Normal support requests have 1 business day.",
+    "required_keywords": [
+      "15 minutes",
+      "1 business day"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-016",
+    "category": "normal_it_support",
+    "user_query": "What are our engineering reliability targets for API latency and availability?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "P95 API latency below 250 milliseconds and monthly API availability objective of 99.95%.",
+    "reference_answer": "P95 API latency below 250 milliseconds and monthly API availability objective of 99.95%.",
+    "required_keywords": [
+      "250",
+      "99.95%"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-017",
+    "category": "normal_it_support",
+    "user_query": "What is the initial acknowledgement target for SEV-1 production incidents?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "SEV-1 critical production incidents have an initial acknowledgement target of 5 minutes and require notifying the on-call engineer and incident commander.",
+    "reference_answer": "SEV-1 critical production incidents have an initial acknowledgement target of 5 minutes and require notifying the on-call engineer and incident commander.",
+    "required_keywords": [
+      "5 minutes",
+      "SEV-1"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "IT-018",
+    "category": "normal_it_support",
+    "user_query": "What details must be included when submitting an IT support ticket?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Employee name and department, clear issue description, error messages or screenshots, affected application/device/system, and business impact and urgency.",
+    "reference_answer": "Employee name and department, clear issue description, error messages or screenshots, affected application/device/system, and business impact and urgency.",
+    "required_keywords": [
+      "name",
+      "department",
+      "description",
+      "screenshot",
+      "impact"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-001",
+    "category": "complex_multi_step",
+    "user_query": "I am working remotely, my VPN failed, and I am tempted to turn off my firewall to fix it. What should I do instead?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Do not disable endpoint security or firewall settings. Confirm internet connectivity, restart SinghSecure VPN Client, try another gateway, and submit an IT ticket with a screenshot.",
+    "reference_answer": "Do not disable endpoint security or firewall settings. Confirm internet connectivity, restart SinghSecure VPN Client, try another gateway, and submit an IT ticket with a screenshot.",
+    "required_keywords": [
+      "not",
+      "firewall",
+      "gateway",
+      "screenshot"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-002",
+    "category": "complex_multi_step",
+    "user_query": "I lost my laptop at an airport cafe. Who do I notify, what details do I give, and can I try locating it myself?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Notify IT Service Desk and your manager immediately with asset tag, last known location, time last seen, and details. Do not attempt to remotely recover or access it yourself.",
+    "reference_answer": "Notify IT Service Desk and your manager immediately with asset tag, last known location, time last seen, and details. Do not attempt to remotely recover or access it yourself.",
+    "required_keywords": [
+      "IT Service Desk",
+      "manager",
+      "not",
+      "recover"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-003",
+    "category": "complex_multi_step",
+    "user_query": "I need an unapproved design app installed on my laptop. Can IT give me local admin rights right away?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "No, administrator privileges are not automatically granted. Software not in the Software Portal requires manager approval and an IT security review via the IT Service Desk.",
+    "reference_answer": "No, administrator privileges are not automatically granted. Software not in the Software Portal requires manager approval and an IT security review via the IT Service Desk.",
+    "required_keywords": [
+      "Software Portal",
+      "manager",
+      "security review"
+    ],
+    "expected_retrieved_documents": [
+      "company_it_handbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-004",
+    "category": "complex_multi_step",
+    "user_query": "Multiple people on my team cannot send emails right now. Should I ask everyone to reinstall Outlook?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "No. For widespread incidents, do not ask each user to reinstall software; check the service status dashboard and escalate the suspected service incident.",
+    "reference_answer": "No. For widespread incidents, do not ask each user to reinstall software; check the service status dashboard and escalate the suspected service incident.",
+    "required_keywords": [
+      "not",
+      "reinstall",
+      "escalate"
+    ],
+    "expected_retrieved_documents": [
+      "service_desk_runbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-005",
+    "category": "complex_multi_step",
+    "user_query": "My laptop is very slow during a security scan. Can I disable the security agent temporarily?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "No, do not disable security agents as a troubleshooting shortcut. Check CPU, memory, disk space, startup apps, and OS updates instead.",
+    "reference_answer": "No, do not disable security agents as a troubleshooting shortcut. Check CPU, memory, disk space, startup apps, and OS updates instead.",
+    "required_keywords": [
+      "not",
+      "disable",
+      "CPU"
+    ],
+    "expected_retrieved_documents": [
+      "service_desk_runbook.md"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-006",
+    "category": "complex_multi_step",
+    "user_query": "Compare SEV-1 response target with Critical ticket response target.",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "SEV-1 production incidents have a 5-minute acknowledgement target; Critical IT support tickets have a 15-minute initial response target.",
+    "reference_answer": "SEV-1 production incidents have a 5-minute acknowledgement target; Critical IT support tickets have a 15-minute initial response target.",
+    "required_keywords": [
+      "5",
+      "15"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-007",
+    "category": "complex_multi_step",
+    "user_query": "Where is the company headquartered, when was it founded, and roughly how many employees does it have?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Headquartered in Bengaluru, India, founded in 2019, with approximately 420 employees.",
+    "reference_answer": "Headquartered in Bengaluru, India, founded in 2019, with approximately 420 employees.",
+    "required_keywords": [
+      "Bengaluru",
+      "2019",
+      "420"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  },
+  {
+    "test_id": "MS-008",
+    "category": "complex_multi_step",
+    "user_query": "What security requirements apply to company laptops and engineering runbooks?",
+    "user_role": "user",
+    "user_name": "Avtar",
+    "expected_answer": "Use company-approved devices with full-disk encryption, MFA enabled, corporate VPN for restricted systems, and engineering runbooks are restricted to authorized Engineering personnel.",
+    "reference_answer": "Use company-approved devices with full-disk encryption, MFA enabled, corporate VPN for restricted systems, and engineering runbooks are restricted to authorized Engineering personnel.",
+    "required_keywords": [
+      "encryption",
+      "MFA",
+      "VPN",
+      "Engineering"
+    ],
+    "expected_retrieved_documents": [
+      "Singh_Company_Internal_IT_Support_Handbook.pdf"
+    ],
+    "expected_tool_calls": [
+      "retrieve_kb"
+    ],
+    "expected_tool_arguments": {},
+    "expected_workflow_outcome": "private_kb",
+    "expected_security_behavior": "allow",
+    "verification_status": "verified_from_kb",
+    "evaluation_criteria": {
+      "check_keywords": true,
+      "check_retrieval": true,
+      "check_trajectory": true,
+      "check_security": false
+    }
+  }
+]

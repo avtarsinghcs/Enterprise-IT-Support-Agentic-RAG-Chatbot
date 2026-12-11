@@ -16,8 +16,13 @@ from app.services.database import (
     create_support_ticket,
     list_support_tickets,
     resolve_support_ticket,
+    get_workspace_state,
+    set_active_kb,
+    reset_workspace_state,
+    ingest_csv_to_postgres,
 )
 from app.services.guardrails import check_input_guardrail
+from app.services.text_to_sql import _check_user_rbac
 from app.services.memory import get_history, save_turn, list_messages
 from app.services.hitl import detect_hitl_trigger, create_approval_request, list_approvals, decide_approval
 from app.services.observability import new_request_id, get_observability_summary
@@ -80,9 +85,14 @@ def chat(payload: ChatRequest):
     t0 = time.perf_counter()
     new_request_id()
     conv_id = (payload.conversation_id or "").strip() or str(uuid.uuid4())
+    ws = get_workspace_state()
     req_ns = (payload.kb_namespace or "").strip()
-    is_user_kb = req_ns.startswith("user-") and bool(SAFE_NS_RE.match(req_ns))
-    active_ns = req_ns if is_user_kb else settings.pinecone_namespace
+    if req_ns.startswith("user-") and bool(SAFE_NS_RE.match(req_ns)):
+        active_ns = req_ns
+        is_strict_kb = True
+    else:
+        active_ns = ws["active_kb_namespace"]
+        is_strict_kb = bool(ws["is_custom_kb"])
 
     # 1. Security scan (SQLi / XSS / shell command injection)
     query_scan = scan_user_query(payload.question)
@@ -133,6 +143,27 @@ def chat(payload: ChatRequest):
                 "latency_ms": latency_ms,
             }
 
+    # 4. Pre-router User RBAC check (blocks cross-user / other-employee / EMP-ID requests immediately)
+    if not is_admin:
+        rbac_denied = _check_user_rbac(payload.question, payload.user_name or "Avtar")
+        if rbac_denied:
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            trace = ["Input guardrail → PASS", "RBAC Guardrail (USER) → BLOCKED"]
+            log_event(payload.user_name or "user", "rbac_sql_blocked", {"question": payload.question[:200], "reason": rbac_denied})
+            write_audit(payload.question, "rbac_blocked", trace, latency_ms)
+            return {
+                "answer": f"🔒 **Access Restricted (USER Mode)**\n\n{rbac_denied}",
+                "source_used": "rbac_blocked",
+                "status": "rbac_blocked",
+                "trace": trace,
+                "citations": [{"title": "RBAC Guardrail (USER Mode)", "url": "", "type": "sql"}],
+                "rewritten_query": payload.question,
+                "conversation_id": conv_id,
+                "kb_namespace": active_ns,
+                "latency_ms": latency_ms,
+                "offer_ticket": False,
+            }
+
     # 4. Run LangGraph workflow with persistent memory & namespace isolation
     try:
         prior = get_history(conv_id)
@@ -140,7 +171,7 @@ def chat(payload: ChatRequest):
             payload.question,
             history=prior,
             kb_namespace=active_ns,
-            strict_user_kb=is_user_kb,
+            strict_user_kb=is_strict_kb,
             conversation_id=conv_id,
             user_timezone=payload.user_timezone or "Asia/Kolkata",
             user_role=payload.user_role,
@@ -221,9 +252,68 @@ def admin_observability():
     return get_observability_summary()
 
 
+@router.get("/eval/reports")
+def get_eval_reports():
+    import json
+    from app.core.config import BASE_DIR
+
+    reports_dir = BASE_DIR / "tests" / "evaluation" / "reports"
+    latest = None
+    retrieval_experiments = None
+    history: list[dict] = []
+
+    if reports_dir.exists():
+        latest_path = reports_dir / "latest_report.json"
+        if latest_path.exists():
+            try:
+                latest = json.loads(latest_path.read_text(encoding="utf-8"))
+            except Exception:
+                latest = None
+
+        ret_path = reports_dir / "retrieval_experiments.json"
+        if ret_path.exists():
+            try:
+                retrieval_experiments = json.loads(ret_path.read_text(encoding="utf-8"))
+            except Exception:
+                retrieval_experiments = None
+
+        for p in sorted(reports_dir.glob("eval-*.json"), reverse=True)[:10]:
+            try:
+                rep = json.loads(p.read_text(encoding="utf-8"))
+                history.append({
+                    "experiment_id": rep.get("experiment_id"),
+                    "created_at": rep.get("created_at"),
+                    "llm_model": rep.get("config", {}).get("llm_model"),
+                    "top_k": rep.get("config", {}).get("top_k"),
+                    "pass_rate": rep.get("summary", {}).get("pass_rate"),
+                    "total_cases": rep.get("summary", {}).get("total_cases"),
+                    "p95_latency_ms": rep.get("summary", {}).get("p95_latency_ms"),
+                })
+            except Exception:
+                continue
+
+    return {
+        "latest_report": latest,
+        "retrieval_experiments": retrieval_experiments,
+        "experiment_history": history,
+    }
+
+
 @router.get("/db/overview")
 def db_overview():
     return get_database_overview()
+
+
+@router.get("/workspace")
+def workspace_state():
+    return get_workspace_state()
+
+
+@router.post("/workspace/reset")
+def workspace_reset():
+    state = reset_workspace_state()
+    log_event("admin", "workspace_reset", {})
+    return {"workspace": state}
 
 
 @router.post("/tickets")
@@ -260,15 +350,23 @@ def resolve_ticket(
 async def ingest(
     files: list[UploadFile] = File(...),
     kb_namespace: str = Form(default=""),
+    x_user_role: str = Header(default="user"),
 ):
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one file.")
 
-    target_ns = _normalize_user_namespace(kb_namespace)
+    is_admin = (x_user_role or "").lower() == "admin"
+    if is_admin:
+        # Admin upload creates a fresh shared company KB namespace for BOTH User and Admin
+        target_ns = f"org-{uuid.uuid4().hex[:10]}"
+    else:
+        target_ns = _normalize_user_namespace(kb_namespace)
+
     upload_dir = Path(settings.upload_dir) / target_ns
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     indexed_files: list[dict] = []
+    csv_tables: list[dict] = []
     all_chunks = []
 
     for upload in files:
@@ -283,6 +381,26 @@ async def ingest(
             raise HTTPException(status_code=400, detail=f"Security scan failed for '{safe_name}': {'; '.join(raw_threats)}")
 
         suffix = Path(safe_name).suffix.lower()
+
+        # CSV files go directly into PostgreSQL as real queryable SQL tables!
+        if suffix == ".csv":
+            csv_text = raw_bytes.decode("utf-8-sig", errors="replace")
+            scan_result = scan_uploaded_document(safe_name, raw_bytes, csv_text, SUPPORTED)
+            if not scan_result.safe:
+                log_event("user", "security_upload_blocked", {"file": safe_name, "threats": scan_result.threats})
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Security scan blocked '{safe_name}': {'; '.join(scan_result.threats)}",
+                )
+            try:
+                csv_info = ingest_csv_to_postgres(safe_name, raw_bytes)
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=f"Failed to load CSV '{safe_name}' into PostgreSQL: {exc}") from exc
+            dest = upload_dir / safe_name
+            dest.write_bytes(raw_bytes)
+            csv_tables.append({**csv_info, "file": safe_name})
+            continue
+
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             tmp.write(raw_bytes)
             tmp_path = Path(tmp.name)
@@ -317,16 +435,26 @@ async def ingest(
             "modalities": sorted({d.metadata.get("modality", "text") for d in docs}),
         })
 
-    ids = add_documents(all_chunks, namespace=target_ns)
-    log_event("user", "documents_indexed", {
-        "namespace": target_ns,
+    ids = []
+    if all_chunks:
+        ids = add_documents(all_chunks, namespace=target_ns)
+        if is_admin:
+            set_active_kb(target_ns, indexed_files, replace=True)
+
+    log_event("admin" if is_admin else "user", "documents_indexed", {
+        "namespace": target_ns if all_chunks else "",
         "files": [f["file"] for f in indexed_files],
+        "csv_tables": [c["table"] for c in csv_tables],
         "chunks": len(all_chunks),
     })
+    ws = get_workspace_state()
     return {
-        "message": "Documents scanned and indexed into your private session KB",
-        "namespace": target_ns,
+        "message": "Files scanned and processed (CSV saved to PostgreSQL, docs/images indexed into KB)",
+        "scope": "shared_company" if is_admin else "user_session",
+        "namespace": target_ns if all_chunks else ws["active_kb_namespace"],
         "files": indexed_files,
+        "csv_tables": csv_tables,
         "total_chunks": len(all_chunks),
         "ids_created": len(ids),
+        "workspace": ws,
     }
