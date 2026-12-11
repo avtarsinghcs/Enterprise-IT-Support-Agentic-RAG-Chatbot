@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+import re
 from typing import Iterable
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -103,6 +104,95 @@ def load_file(path: Path) -> list[Document]:
     raise ValueError(f"Unsupported file type: {suffix}")
 
 
+_MD_HEADING_SPLIT_RE = re.compile(r"(?m)^(?=#{1,3}\s+\S)")
+_NUM_HEADING_SPLIT_RE = re.compile(r"(?m)^(?=\d+\.\s+[A-Z][^.\n]{2,80}$)")
+_PAGE_BANNER_RE = re.compile(r"(?m)^[A-Z0-9\s|–-]{10,}\nPage\s+\d+\s*$")
+
+
+def _merge_pdf_pages(docs: list[Document]) -> list[Document]:
+    """Merge consecutive text pages of the same PDF so sections spanning page breaks stay intact."""
+    merged: list[Document] = []
+    pdf_groups: dict[str, list[Document]] = {}
+    order: list[tuple[str, object]] = []
+
+    for d in docs:
+        src = str((d.metadata or {}).get("source", ""))
+        modality = (d.metadata or {}).get("modality", "")
+        if src.lower().endswith(".pdf") and modality != "pdf_image":
+            if src not in pdf_groups:
+                pdf_groups[src] = []
+                order.append(("pdf", src))
+            pdf_groups[src].append(d)
+        else:
+            order.append(("doc", d))
+
+    for kind, item in order:
+        if kind == "doc":
+            merged.append(item)  # type: ignore[arg-type]
+        else:
+            src = str(item)
+            pages = pdf_groups[src]
+            cleaned_pages = [
+                _PAGE_BANNER_RE.sub("", (p.page_content or "")).strip()
+                for p in pages
+                if (p.page_content or "").strip()
+            ]
+            meta = dict(pages[0].metadata or {})
+            meta.pop("page", None)
+            merged.append(Document(page_content="\n\n".join(cleaned_pages), metadata=meta))
+    return merged
+
+
 def chunk_documents(docs: Iterable[Document]) -> list[Document]:
-    splitter = RecursiveCharacterTextSplitter(chunk_size=900, chunk_overlap=120, add_start_index=True)
-    return splitter.split_documents(list(docs))
+    """Semantic section-aware chunking: keeps Markdown and numbered PDF policy sections intact
+    with heading metadata, falling back to recursive splitting only for oversized sections."""
+    sub_splitter = RecursiveCharacterTextSplitter(chunk_size=650, chunk_overlap=80, add_start_index=True)
+    chunks: list[Document] = []
+
+    for doc in _merge_pdf_pages(list(docs)):
+        text = (doc.page_content or "").strip()
+        if not text:
+            continue
+        base_meta = dict(doc.metadata or {})
+        doc_title = ""
+        first_line = text.splitlines()[0].strip()
+        if first_line.startswith("# ") and not first_line.startswith("## "):
+            doc_title = first_line.lstrip("# ").strip()
+
+        # 1. Try Markdown headings (## / ###)
+        md_sections = [s.strip() for s in _MD_HEADING_SPLIT_RE.split(text) if s.strip()]
+        has_md = len(md_sections) > 1 and any(s.startswith("##") for s in md_sections)
+
+        # 2. Otherwise try numbered PDF section headings (e.g. "1. VPN Access", "7. Engineering Reliability...")
+        num_sections = [s.strip() for s in _NUM_HEADING_SPLIT_RE.split(text) if s.strip()]
+        has_num = (not has_md) and len(num_sections) >= 3
+
+        if has_md or has_num:
+            sections = md_sections if has_md else num_sections
+            for sec in sections:
+                lines = [ln.strip() for ln in sec.splitlines() if ln.strip()]
+                if not lines:
+                    continue
+                header = lines[0]
+                if has_md and header.startswith("# ") and not header.startswith("## ") and len(lines) <= 2:
+                    doc_title = header.lstrip("# ").strip()
+                    continue
+                sec_title = header.lstrip("# ").strip()
+                meta = {**base_meta, "section": sec_title}
+                if doc_title:
+                    meta["document_title"] = doc_title
+
+                if len(sec) <= 1050:
+                    chunks.append(Document(page_content=sec, metadata=meta))
+                else:
+                    sub_docs = sub_splitter.split_documents([Document(page_content=sec, metadata=meta)])
+                    for sd in sub_docs:
+                        content = sd.page_content.strip()
+                        if sec_title and sec_title.lower() not in content[:120].lower():
+                            content = f"{sec_title}\n{content}"
+                        chunks.append(Document(page_content=content, metadata=dict(sd.metadata)))
+        else:
+            for sd in sub_splitter.split_documents([Document(page_content=text, metadata=base_meta)]):
+                chunks.append(sd)
+
+    return chunks

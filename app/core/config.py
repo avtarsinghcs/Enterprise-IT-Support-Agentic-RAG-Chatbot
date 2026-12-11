@@ -16,8 +16,10 @@ class Settings(BaseSettings):
     embedding_model: str = "llama-text-embed-v2"
     openai_model: str = "gpt-4o-mini"
     groq_model: str = "openai/gpt-oss-120b"
+    groq_fast_model: str = "openai/gpt-oss-20b"
+    groq_fallback_model: str = "qwen/qwen3.8-27b"
     groq_vision_model: str = "qwen/qwen3.8-27b"
-    top_k: int = 4
+    top_k: int = 3
     max_retries: int = 1
     memory_turns: int = 6
     hitl_enabled: bool = True

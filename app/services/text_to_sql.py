@@ -201,7 +201,11 @@ def run_text_to_sql(question: str, llm_client, user_role: str = "user", user_nam
             "- NEVER use DROP, TRUNCATE, ALTER, or multiple statements.\n"
         )
 
-    planner = llm_client.with_structured_output(GeneratedSQL, method="json_mode")
+    planner = (
+        llm_client(GeneratedSQL, fast=False)
+        if callable(llm_client)
+        else llm_client.with_structured_output(GeneratedSQL, method="json_mode")
+    )
     plan = planner.invoke(f"""
 You are a precise {dialect} Text-to-SQL engine.
 Database schema:

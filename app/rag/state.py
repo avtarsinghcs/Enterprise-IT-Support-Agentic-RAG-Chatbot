@@ -31,6 +31,7 @@ class AgentState(TypedDict):
     user_name: str
     history: List[dict]
     kb_docs: List[Document]
+    kb_confidence: str
     web_results: str
     kb_grade: str
     web_grade: str
@@ -39,8 +40,6 @@ class AgentState(TypedDict):
     retry_count: int
     trace: List[str]
     citations: List[dict]
-    output_blocked: bool
-    block_reason: str
-
+    stage_timings_ms: dict
     output_blocked: bool
     block_reason: str

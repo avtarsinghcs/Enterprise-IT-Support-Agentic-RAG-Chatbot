@@ -226,3 +226,6 @@ __marimo__/
 *.sqlite3
 data/audit.db
 uploads/user-*/
+
+# Temporary user/admin uploaded workspaces
+uploads/org-*/

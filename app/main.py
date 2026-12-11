@@ -1,4 +1,5 @@
 from pathlib import Path
+import threading
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -16,6 +17,19 @@ initialize_observability()
 settings = get_settings()
 init_db()
 init_enterprise_db()
+
+
+def _warmup_vectorstore():
+    """Pre-warm Pinecone index connection in background to eliminate first-request cold-start latency."""
+    try:
+        if settings.pinecone_api_key:
+            from app.rag.vectorstore import get_vectorstore
+            get_vectorstore(namespace=settings.pinecone_namespace)
+    except Exception:
+        pass
+
+
+threading.Thread(target=_warmup_vectorstore, daemon=True).start()
 
 
 app = FastAPI(title=settings.app_name, version="1.0.0")

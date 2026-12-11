@@ -34,8 +34,11 @@ def test_after_kb_routes_internal_policy_to_insufficient():
     state_ext = {"kb_grade": "weak", "strict_user_kb": False, "question": "Latest Kubernetes release notes?"}
     assert workflow.after_kb(state_ext) == "search_web"
 
-    state_user = {"kb_grade": "weak", "strict_user_kb": True, "question": "Any random question"}
-    assert workflow.after_kb(state_user) == "insufficient"
+    state_user_internal = {"kb_grade": "weak", "strict_user_kb": True, "question": "What does the uploaded document say about WFH policy?"}
+    assert workflow.after_kb(state_user_internal) == "insufficient"
+
+    state_user_web = {"kb_grade": "weak", "strict_user_kb": True, "question": "What is the latest Microsoft Teams outage guidance?"}
+    assert workflow.after_kb(state_user_web) == "search_web"
 
 
 @pytest.mark.agent

@@ -63,10 +63,11 @@ def evaluate_with_ragas(
 
             settings = get_settings()
             lc_llm = ChatOpenAI(
-                model=settings.groq_model,
+                model=settings.groq_fast_model,
                 temperature=0,
                 api_key=settings.groq_api_key,
                 base_url="https://api.groq.com/openai/v1",
+                max_retries=2,
             )
             evaluator_llm = LangchainLLMWrapper(lc_llm)
             evaluator_emb = LangchainEmbeddingsWrapper(get_embeddings())
@@ -80,7 +81,8 @@ def evaluate_with_ragas(
 
             metric_specs = [
                 ("faithfulness", Faithfulness(llm=evaluator_llm)),
-                ("answer_relevancy", ResponseRelevancy(llm=evaluator_llm, embeddings=evaluator_emb)),
+                # strictness=1 prevents n>1 generation requests rejected by Groq's OpenAI-compatible endpoint
+                ("answer_relevancy", ResponseRelevancy(llm=evaluator_llm, embeddings=evaluator_emb, strictness=1)),
                 ("context_precision", LLMContextPrecisionWithoutReference(llm=evaluator_llm)),
             ]
             if reference_answer:

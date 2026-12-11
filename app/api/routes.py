@@ -87,7 +87,10 @@ def chat(payload: ChatRequest):
     conv_id = (payload.conversation_id or "").strip() or str(uuid.uuid4())
     ws = get_workspace_state()
     req_ns = (payload.kb_namespace or "").strip()
-    if req_ns.startswith("user-") and bool(SAFE_NS_RE.match(req_ns)):
+    if req_ns == settings.pinecone_namespace:
+        active_ns = settings.pinecone_namespace
+        is_strict_kb = False
+    elif req_ns.startswith("user-") and bool(SAFE_NS_RE.match(req_ns)):
         active_ns = req_ns
         is_strict_kb = True
     else:
@@ -166,6 +169,7 @@ def chat(payload: ChatRequest):
 
     # 4. Run LangGraph workflow with persistent memory & namespace isolation
     try:
+        security_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         prior = get_history(conv_id)
         result = ask(
             payload.question,
@@ -178,6 +182,7 @@ def chat(payload: ChatRequest):
             user_name=payload.user_name or "Avtar",
         )
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        stage_timings = {"security_guardrail_ms": security_ms, **(result.get("stage_timings_ms") or {})}
 
         trace = ["Input guardrail → PASS"]
         if prior:
@@ -199,10 +204,12 @@ def chat(payload: ChatRequest):
             "status": "guardrail_blocked" if result.get("output_blocked") else "answered",
             "trace": trace,
             "citations": result.get("citations", []),
+            "retrieved_contexts": [d.page_content[:1200] for d in result.get("kb_docs", [])],
             "rewritten_query": result.get("current_query", payload.question),
             "conversation_id": conv_id,
             "kb_namespace": active_ns,
             "latency_ms": latency_ms,
+            "stage_timings_ms": stage_timings,
             "offer_ticket": result["source_used"] == "insufficient_evidence",
         }
     except Exception as exc:

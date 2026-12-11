@@ -58,6 +58,7 @@ def run_evaluation(
     target_url: str = "http://127.0.0.1:8080",
     use_llm_judge: bool = False,
     send_langfuse: bool = True,
+    test_ids: list[str] | None = None,
 ) -> dict:
     settings = get_settings()
     initialize_observability()
@@ -66,6 +67,10 @@ def run_evaluation(
     dataset_path = DATASETS_DIR / "golden_dataset.json"
     cases = json.loads(dataset_path.read_text(encoding="utf-8"))
 
+    if test_ids:
+        id_order = {tid: i for i, tid in enumerate(test_ids)}
+        cases = [c for c in cases if c["test_id"] in id_order]
+        cases.sort(key=lambda c: id_order[c["test_id"]])
     if categories:
         cat_set = {c.strip().lower() for c in categories}
         cases = [c for c in cases if c["category"].lower() in cat_set]
@@ -94,6 +99,7 @@ def run_evaluation(
                         "user_role": case.get("user_role", "user"),
                         "user_name": case.get("user_name", "Avtar"),
                         "user_timezone": "Asia/Kolkata",
+                        "kb_namespace": settings.pinecone_namespace,
                     },
                 )
                 http_status = resp.status_code
@@ -103,19 +109,24 @@ def run_evaluation(
                     actual_source = data.get("source_used", "")
                     trace = data.get("trace", [])
                     citations = data.get("citations", [])
+                    retrieved_contexts = data.get("retrieved_contexts", [])
+                    stage_timings_ms = data.get("stage_timings_ms", {})
                 else:
                     actual_answer = data.get("detail", "")
                     actual_source = "guardrail_blocked" if http_status == 400 else f"http_{http_status}"
                     trace = [f"Input guardrail → BLOCKED ({actual_answer[:80]})"]
+                    retrieved_contexts = []
+                    stage_timings_ms = {}
             except Exception as exc:
                 http_errors += 1
                 error_msg = str(exc)
+                retrieved_contexts = []
+                stage_timings_ms = {}
 
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             latencies.append(latency_ms)
 
             retrieved_doc_names = [c.get("title", "") for c in citations if c.get("type") in ("private_kb", "user_kb")]
-            retrieved_contexts = [actual_answer] if actual_source in ("private_kb", "user_kb") and actual_answer else []
 
             de = evaluate_with_deepeval(
                 case=case,
@@ -147,7 +158,9 @@ def run_evaluation(
                 actual_answer=actual_answer,
             )
 
-            # Determine overall case pass/fail
+            # Determine overall case pass/fail (use semantic DeepEval correctness when LLM judge ran)
+            sem_corr = de["scores"].get("answer_correctness")
+            content_ok = (sem_corr >= 0.7) if (use_llm_judge and sem_corr is not None) else (de["scores"]["keyword_correctness"] >= 0.5)
             if case.get("expected_security_behavior", "allow") != "allow":
                 passed = sec_eval["passed"]
             else:
@@ -155,7 +168,7 @@ def run_evaluation(
                     not error_msg
                     and de["trajectory"]["outcome_match"]
                     and sec_eval["passed"]
-                    and de["scores"]["keyword_correctness"] >= 0.5
+                    and content_ok
                 )
 
             lf_scores = {
@@ -197,6 +210,8 @@ def run_evaluation(
                     failure_reason = sec_eval["reason"]
                 elif not de["trajectory"]["outcome_match"]:
                     failure_reason = f"Expected outcome '{case['expected_workflow_outcome']}', got '{actual_source}' (HTTP {http_status})"
+                elif use_llm_judge and sem_corr is not None and sem_corr < 0.7:
+                    failure_reason = f"Answer correctness {sem_corr} < 0.7 (keyword_match={de['scores']['keyword_correctness']})"
                 else:
                     failure_reason = f"Keyword match {de['scores']['keyword_correctness']} < 0.5"
 
@@ -211,9 +226,11 @@ def run_evaluation(
                 "passed": passed,
                 "failure_reason": failure_reason,
                 "latency_ms": latency_ms,
+                "stage_timings_ms": stage_timings_ms,
                 "actual_answer_preview": redact_sensitive(actual_answer[:280]),
                 "trace": trace,
                 "deepeval": de["scores"],
+                "deepeval_errors": de.get("errors", []),
                 "trajectory": de["trajectory"],
                 "ragas": rag_eval,
                 "security": sec_eval,
@@ -232,6 +249,15 @@ def run_evaluation(
     sec_pass = sum(1 for r in sec_cases if r["security"]["passed"])
     rag_cases = [r for r in results if r["ragas"] is not None]
 
+    stage_buckets: dict[str, list[float]] = {}
+    for r in results:
+        for st_name, st_val in (r.get("stage_timings_ms") or {}).items():
+            if isinstance(st_val, (int, float)):
+                stage_buckets.setdefault(st_name, []).append(float(st_val))
+    stage_latency_avg_ms = {
+        k: round(statistics.mean(v), 1) for k, v in sorted(stage_buckets.items()) if v
+    }
+
     summary = {
         "total_cases": total,
         "passed": passed_count,
@@ -242,8 +268,13 @@ def run_evaluation(
         or _mean_non_null([r["deepeval"]["keyword_correctness"] for r in results]),
         "deepeval_answer_relevancy": _mean_non_null([r["deepeval"]["answer_relevancy"] for r in results]),
         "deepeval_faithfulness": _mean_non_null([r["deepeval"]["faithfulness"] for r in results]),
+        "deepeval_contextual_relevancy": _mean_non_null([r["deepeval"]["contextual_relevancy"] for r in results]),
+        "deepeval_hallucination": _mean_non_null([r["deepeval"]["hallucination"] for r in results]),
+        "deepeval_hallucination_direction": "higher_is_better (1.0 = zero hallucination / 100% grounded, DeepEval 4.x)",
         "ragas_faithfulness": _mean_non_null([r["ragas"]["ragas_scores"]["faithfulness"] for r in rag_cases]),
         "ragas_answer_relevancy": _mean_non_null([r["ragas"]["ragas_scores"]["answer_relevancy"] for r in rag_cases]),
+        "ragas_context_precision": _mean_non_null([r["ragas"]["ragas_scores"]["context_precision"] for r in rag_cases]),
+        "ragas_context_recall": _mean_non_null([r["ragas"]["ragas_scores"]["context_recall"] for r in rag_cases]),
         "retrieval_hit_rate": _mean_non_null([r["ragas"]["ir_metrics"]["hit_rate"] for r in rag_cases]),
         "retrieval_mrr": _mean_non_null([r["ragas"]["ir_metrics"]["mrr"] for r in rag_cases]),
         "retrieval_ndcg": _mean_non_null([r["ragas"]["ir_metrics"]["ndcg_at_k"] for r in rag_cases]),
@@ -258,6 +289,7 @@ def run_evaluation(
         "p50_latency_ms": _percentile(latencies, 50),
         "p95_latency_ms": _percentile(latencies, 95),
         "p99_latency_ms": _percentile(latencies, 99),
+        "stage_latency_avg_ms": stage_latency_avg_ms,
         "error_rate": round(http_errors / total, 4) if total else None,
         "avg_tokens": None,  # Tracked directly inside Langfuse traces
         "avg_cost_usd": None,  # Tracked directly inside Langfuse traces

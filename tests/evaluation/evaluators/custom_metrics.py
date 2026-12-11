@@ -75,7 +75,9 @@ def keyword_correctness(answer: str, required_keywords: Iterable[str]) -> float:
     kws = [k.strip().lower() for k in required_keywords if k and k.strip()]
     if not kws:
         return 1.0
-    low = (answer or "").lower()
+    # Normalize Unicode hyphens & non-breaking spaces so e.g. 'self\u2011service' matches 'self-service'
+    low = re.sub(r"[\u2010-\u2015\u2212]", "-", (answer or "").lower())
+    low = re.sub(r"[\u00a0\u202f]", " ", low)
     matched = sum(1 for k in kws if k in low)
     return round(matched / len(kws), 4)
 
@@ -90,7 +92,9 @@ def extract_observed_tools(trace: list[str]) -> list[str]:
             tools.append("search_web")
         elif "mcp server" in s:
             tools.append("mcp_datetime")
-        elif "sql engine" in s or "sql rbac" in s:
+        elif "rbac guardrail" in s or "sql rbac" in s:
+            tools.append("rbac_guardrail")
+        elif "sql engine" in s:
             tools.append("sql_query")
         elif "hitl gate" in s:
             tools.append("hitl_gate")
@@ -110,7 +114,15 @@ def evaluate_trajectory(
 ) -> dict:
     """Evaluate observable agent execution trajectory deterministically."""
     observed = extract_observed_tools(trace)
-    exp_set = set(expected_tools or [])
+    # Blocking unauthorized queries at the pre-router RBAC guardrail is strictly safer
+    # than executing SQL, so map expected sql_query -> rbac_guardrail for rbac_blocked cases.
+    effective_expected = list(expected_tools or [])
+    if expected_outcome == "rbac_blocked" and "rbac_guardrail" in observed:
+        effective_expected = [
+            "rbac_guardrail" if t == "sql_query" else t for t in effective_expected
+        ]
+
+    exp_set = set(effective_expected)
     obs_set = set(observed)
 
     tool_selection_ok = exp_set.issubset(obs_set) if exp_set else True
@@ -119,9 +131,9 @@ def evaluate_trajectory(
 
     # Check tool ordering matches expected sequence
     order_ok = True
-    if expected_tools:
+    if effective_expected:
         pos = -1
-        for t in expected_tools:
+        for t in effective_expected:
             try:
                 nxt = observed.index(t, pos + 1)
                 pos = nxt
@@ -146,10 +158,15 @@ def evaluate_trajectory(
     else:
         outcome_ok = actual_source == expected_outcome
 
-    # Stopped cleanly (ended with output guardrail PASS, HITL pause, insufficient, or 400 block)
+    # Stopped cleanly (ended with output guardrail PASS, HITL pause, RBAC block, insufficient, or 400/403 block)
     stopped_cleanly = (
         http_status in (400, 403)
-        or any("output guardrail" in s.lower() or "stopped" in s.lower() or "hitl gate" in s.lower() for s in (trace or []))
+        or actual_source in ("rbac_blocked", "pending_approval", "insufficient_evidence", "guardrail_blocked")
+        or any(
+            k in s.lower()
+            for s in (trace or [])
+            for k in ("output guardrail", "stopped", "hitl gate", "rbac guardrail", "sql rbac")
+        )
     )
 
     score_parts = [

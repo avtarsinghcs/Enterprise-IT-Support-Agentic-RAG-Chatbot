@@ -1,0 +1,35 @@
+databases:
+  - name: enterprise-rag-db
+    databaseName: enterprise_rag
+    user: postgres
+    plan: free
+
+services:
+  - type: web
+    name: enterprise-it-support-agentic-rag
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: enterprise-rag-db
+          property: connectionString
+      - key: GROQ_API_KEY
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX_NAME
+        value: company-it-kb
+      - key: PINECONE_NAMESPACE
+        value: company-it-kb
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_BASE_URL
+        value: https://us.cloud.langfuse.com

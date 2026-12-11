@@ -123,6 +123,12 @@ def get_retriever(namespace: str | None = None):
     return get_vectorstore(namespace=namespace).as_retriever(search_kwargs={"k": settings.top_k})
 
 
+def similarity_search_with_scores(query: str, namespace: str | None = None, k: int = 5):
+    """Return (Document, cosine_similarity_score) pairs for hybrid reranking."""
+    store = get_vectorstore(namespace=namespace)
+    return store.similarity_search_with_score(query, k=k)
+
+
 def add_documents(chunks, namespace: str | None = None):
     store = get_vectorstore(namespace=namespace)
     return store.add_documents(chunks)

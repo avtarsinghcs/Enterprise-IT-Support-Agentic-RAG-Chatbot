@@ -94,10 +94,19 @@ SEED_TICKETS = [
 ]
 
 
+def _normalize_db_url(url: str) -> str:
+    """Normalize Render / cloud postgres:// or postgresql:// URLs for psycopg v3."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://") and "+psycopg" not in url:
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 def get_engine() -> Engine:
     global _engine
     if _engine is None:
-        url = settings.database_url
+        url = _normalize_db_url(settings.database_url)
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
         _engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args)
     return _engine

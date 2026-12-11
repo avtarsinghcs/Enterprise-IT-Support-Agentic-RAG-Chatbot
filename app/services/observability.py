@@ -80,11 +80,12 @@ def send_eval_scores_to_langfuse(
     if not _langfuse_enabled or _langfuse_client is None:
         return None
     try:
-        with _langfuse_client.start_as_current_span(
+        with _langfuse_client.start_as_current_observation(
             name=f"eval:{experiment_id}:{test_id}",
+            as_type="span",
             metadata={"experiment_id": experiment_id, "test_id": test_id, "category": category, **(metadata or {})},
-        ) as span:
-            trace_id = getattr(span, "trace_id", None)
+        ):
+            trace_id = _langfuse_client.get_current_trace_id()
             for name, value in scores.items():
                 if value is None:
                     continue
@@ -96,7 +97,7 @@ def send_eval_scores_to_langfuse(
                 )
             return trace_id
     except Exception:
-        log.debug("Failed sending eval score to Langfuse for %s", test_id, exc_info=True)
+        log.warning("Failed sending eval score to Langfuse for %s", test_id, exc_info=True)
         return None
 
 
